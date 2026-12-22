@@ -1,0 +1,6 @@
+# The versions this was last built with. Newer ones may work, but pywebview has
+# said it will remove some things in a later version, so test before changing.
+pillow==12.2.0
+numpy==2.4.6
+pywebview==6.2.1
+pyinstaller==6.21.0

@@ -2,7 +2,8 @@
 
 Make OBS stinger transitions out of your own images. Drop in emotes, logos, stickers
 or anything else, pick a style, hit Generate. Out comes a transparent WebM that goes
-straight into OBS. Everything runs locally on your PC.
+straight into OBS. Works for normal and vertical streams. Everything runs locally on
+your PC.
 <img width="1166" height="813" alt="image" src="https://github.com/user-attachments/assets/ad5a0a80-f1a5-4da9-8a15-ad074a2ca875" />
 <img width="1166" height="813" alt="image" src="https://github.com/user-attachments/assets/245fad5b-8d2f-4876-8b69-c2668cb32f5f" />
 
@@ -20,6 +21,13 @@ prompts and if it was good, I went with it.
 
 - **Any images** - drop in PNGs, GIFs or animated WebP. Transparent backgrounds look
   best. Animated ones keep playing while they fly across the screen.
+
+- **New layout, old layout** - the new screen puts everything in one tidy list with
+  plain names. If you liked the old one, click **Old layout** at the top. Your settings
+  stay as they are and the app remembers which one you picked.
+
+- **Vertical streams** - under Video pick Horizontal, Vertical or Both. Both makes one
+  file of each, ready for a horizontal and a vertical scene.
 
 - **Fifteen styles** - rain, burst, swipe, spiral, swarm, rows, columns, downpour,
   zoom, wipe, shockwave, vortex, popcorn, wave and shatter. Rain, swipe, wipe, wave
@@ -46,11 +54,22 @@ prompts and if it was good, I went with it.
   you pick how many drops, down to one big one. Random colours picks new colours,
   and the dice shuffles the layout.
 
+- **Effect behind images**: pick any effect to play behind your images. Smoke behind
+  falling emotes, ink behind a burst, and so on. It runs on the same timing, so both
+  cover the screen at the same moment. The effect gets its own direction and colours.
+
+- **Favourite effects**: hit the star next to an effect and it goes into a Favourites
+  group at the top of both effect lists. Favourites are kept between restarts.
+
+- **Undo and shortcuts**: Ctrl+Z and Ctrl+Y undo and redo any change, images too. Space
+  plays or pauses, the arrow keys step one frame, Ctrl+Enter generates and Ctrl+S
+  saves.
+
 - **Live preview** - runs the same maths as the real render, so what you see is what
   you get. Scrub through it or let it loop.
 
 - **Size and amount** - sliders for how big the images are, how many of them, how long
-  the clip runs, and how random the sizes should be.
+  the clip runs (1 to 10 seconds), and how random the sizes should be.
 
 - **Logo** - drop a logo that lands on top at the moment the screen is covered, then
   leaves with everything else. Ten entry animations and a nine point placement grid.
@@ -67,8 +86,9 @@ prompts and if it was good, I went with it.
   banner across the top when there is a newer version. Hit Not now and it stops asking
   about that one.
 
-- **Render all styles** - renders your settings once per style so you can pick the one
-  you like, then saves all fifteen to a folder.
+- **Generate every style** - tick the styles you want and it makes one file for each, so
+  you can try them all. Then it saves them to a folder. You can stop part way and keep
+  the ones that are done.
 
 The app tells you the transition point in milliseconds, which is the one number OBS
 needs. There is a Copy button next to it.
@@ -95,7 +115,7 @@ The exe icon comes from `S.png`. Swap that file for your own and build again, or
 1. Double click **StingerStudio.exe**. Nothing to install, it just opens.
 2. Drag your images into the box.
 3. Pick a style and set the sliders. Watch the preview.
-4. Click **Generate**, then **Save file...**.
+4. Click **Generate transition**, then **Save file**.
 5. In OBS: **Scene Transitions > + > Stinger**, pick the file, and paste in the
    transition point the app showed you.
 
@@ -103,10 +123,18 @@ The exe icon comes from `S.png`. Swap that file for your own and build again, or
 
 - Output is a VP9 WebM with alpha, which is what OBS stingers want. MOV (ProRes 4444)
   and a zipped PNG sequence are also there if you are taking it into an editor.
+- **WebM with track matte** puts the stinger on the left and a black and white matte on
+  the right. In OBS tick **Use a Track Matte** and pick the side by side layout. The
+  new scene then shows up behind the images as they pass, rather than all at once,
+  and there is no transition point to set.
+- For a vertical file in OBS you need the Aitum Vertical plugin. Add the file in its
+  Vertical Scene Transitions dock.
 - Resolutions go up to 4K, frame rates up to 120.
 - The seed number decides the layout. Same seed and same settings gives you the exact
   same file every time. Hit the dice to roll a new one.
-- Your presets live at `%APPDATA%\StingerStudio\presets.json` and survive restarts.
+- Your presets live at `%APPDATA%\StingerStudio\presets.json` and survive restarts. A
+  copy is kept next to it as `presets.json.bak`.
+- Favourite effects are kept in `%APPDATA%\StingerStudio\settings.json`.
 - The last folder you saved to is remembered at `%APPDATA%\StingerStudio\settings.json`.
 - A PNG sequence has no audio track, so a sound gets skipped for that format. The app
   tells you when that happens.
@@ -119,7 +147,7 @@ The exe icon comes from `S.png`. Swap that file for your own and build again, or
 ## Running from source
 
 ```
-pip install pillow pywebview
+pip install -r requirements.txt
 python app.py
 ```
 
@@ -133,6 +161,13 @@ python engine.py --images a.png b.png --style wave --out stinger.webm \
     --direction right --direction-out down
 ```
 
+Put an effect behind the images, or make a track matte file:
+
+```
+python engine.py --images a.png b.png --style rain --fx-layer smoke --out stinger.webm
+python engine.py --images a.png b.png --style burst --format matte --out matte.webm
+```
+
 Effects need no images:
 
 ```
@@ -140,3 +175,7 @@ python engine.py --style smoke --out smoke.webm --hue 40 --saturation 120
 ```
 
 `python engine.py --help` lists every option.
+
+To check nothing broke after a change, run `python tests/check.py`. It makes sure every
+style covers the whole screen when the scenes switch and leaves it empty at the start and
+end, for horizontal and vertical.

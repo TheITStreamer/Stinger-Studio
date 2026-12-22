@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-make_icon.py — turn S.png into the icon.ico that gets stamped on the exe.
+make_icon.py: turn S.png into the icon.ico that gets stamped on the exe.
 
 Windows picks a different size out of the .ico depending on where it's showing
 the app, so a single 256px image looks rough in the taskbar. This writes all

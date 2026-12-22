@@ -138,208 +138,397 @@
   .empty{color:var(--dim);font-size:12px;text-align:center}
   .spin{display:inline-block;width:13px;height:13px;border:2px solid #fff5;border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  .fxpick{display:flex;gap:7px;align-items:center}
+  .fxpick select{flex:1;min-width:0}
+  .star{font-size:14px;line-height:1;padding:6px 9px}
+  .star.on{color:#ffd166;border-color:#ffd166}
+  .star:disabled{opacity:.4;cursor:default}
+  .keys{font-size:11px;color:var(--dim)}
+  .keys kbd{font-family:var(--mono);font-size:10px;background:var(--panel);border:1px solid var(--line);
+    border-radius:4px;padding:1px 5px;color:var(--txt)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:12px;
+    padding:8px 14px;border-radius:8px;pointer-events:none;transition:.18s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---- shared by both layouts ---- */
+  .hide{display:none!important}
+  body.new .oldonly{display:none!important}
+  body.old .newonly{display:none!important}
+  .hdbtns{display:flex;gap:8px;align-items:center}
+  body.new .hdbtns{margin-left:auto}
+  body.old header .status{margin-left:auto}
+  body.dragging::after{content:"Drop your images anywhere";position:fixed;inset:10px;z-index:50;display:flex;
+    align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff;background:#0d0f14e0;
+    border:3px dashed var(--acc);border-radius:16px;pointer-events:none}
+  .errbar{display:flex;align-items:flex-start;gap:12px;background:#2a1519;border:1px solid var(--bad);border-radius:11px;padding:12px 14px}
+  .errbar b{color:#ff9c9c}
+  .errbar .grow{flex:1;min-width:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+  .errbar pre{margin:6px 0 0;font:11px/1.5 var(--mono);color:var(--dim);white-space:pre-wrap;max-height:90px;overflow:auto}
+  .errbar summary{cursor:pointer;color:var(--dim);font-size:12px;margin-top:4px}
+  .prow{display:flex;align-items:center;gap:12px}
+  .prow .progress-bar{flex:1}
+  .progress.show{max-height:90px}
+  .modal{position:fixed;inset:0;z-index:40;background:#07080bd0;display:flex;align-items:center;justify-content:center;padding:24px}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,100%);max-height:100%;display:flex;flex-direction:column}
+  .sheet header{border-bottom:1px solid var(--line);padding:16px 20px;align-items:center}
+  .sheet h2{margin:0;font-size:17px}
+  .sheet .body{overflow-y:auto;padding:8px 20px 16px}
+  .sheet .foot{display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+  .tick h3{display:flex;align-items:center;gap:10px;font-size:13px;margin:14px 0 6px}
+  .tick .cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px}
+  .tick label{display:flex;align-items:center;gap:8px;font-size:13px;min-height:28px;cursor:pointer}
+  .linkish{background:none;border:none;color:var(--acc2);font-size:12px;cursor:pointer;padding:2px 0;text-decoration:underline}
+  #cv2{display:none}
+  .two #cv2{display:block}
+
+  /* ---- the old layout only needs help when the video is vertical ---- */
+  body.old .preview-card.fitted{display:flex;gap:14px;justify-content:center;background:none;border:none;border-radius:0}
+  body.old .preview-card.fitted canvas{background:repeating-conic-gradient(#1a1a1a 0 25%,#242424 0 50%) 0/26px 26px;border-radius:10px;flex:none}
+  body.old .preview-card.fitted .checker{display:none}
+  body.old .track{display:contents}
+
+  .playbar .mini{background:var(--panel);border:1px solid var(--line);width:auto;height:auto;border-radius:7px;font-size:12px}
+  body.old #dirRow{margin-top:10px}
+
+  /* ---- the new layout ---- */
+  body.new{font-size:14px;color-scheme:dark}
+  body.new button,body.new input,body.new select{font-family:inherit}
+  body.new button:focus-visible,body.new select:focus-visible,body.new input:focus-visible,body.new summary:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+  body.new>header{padding:12px 22px;align-items:center}
+  body.new .sub{font-size:13px;color:#98a2b5}
+  body.new .status:not(.bad){display:none}
+  body.new .mini{height:34px;padding:0 12px;border-radius:8px;font-weight:600;font-size:14px}
+  body.new .mini:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+  body.new .wrap{grid-template-columns:352px 1fr}
+  body.new .controls{padding:12px 18px 14px;display:flex;flex-direction:column;gap:13px;scrollbar-color:var(--line) transparent}
+  body.new .g{display:flex;flex-direction:column;gap:8px}
+  body.new .g h2{margin:0;font-size:15px;font-weight:700}
+  body.new .ghead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  body.new .hintline{font-size:13px;color:#98a2b5;line-height:1.45;margin:0}
+  body.new .dropbox{border:1.5px dashed #3a4358;border-radius:11px;background:var(--panel);padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  body.new .dropbox:hover{border-color:var(--acc)}
+  body.new .drop{flex:1;min-width:92px;border:none;background:none;border-radius:8px;padding:0;height:42px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:var(--txt)}
+  body.new .drop:hover{background:none;color:#ff8fb0}
+  body.new .thumbs{margin:0;gap:8px}
+  body.new .thumbs:empty{display:none}
+  body.new .thumb{width:42px;height:42px;border-radius:8px;overflow:visible;background:#1d2230;padding:3px}
+  body.new .thumb:hover{border-color:var(--acc2)}
+  body.new .thumb .x{display:none;width:20px;height:20px;top:-7px;right:-7px;color:#1a0610;font-weight:700;padding:0}
+  body.new .thumb:hover .x,body.new .thumb:focus-within .x{display:flex}
+  body.new .thumb .wbadge{font-size:11px;font-family:inherit;font-weight:700;padding:0 4px;border-radius:0 5px 0 7px}
+  body.new .styles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body.new .styles button{height:31px;padding:0;font-size:13px}
+  body.new .styles button.on,body.new .pick.on,body.new .ar.on,body.new .anchorgrid button.on{background:var(--acc);border-color:var(--acc);color:#1a0610;font-weight:700}
+  body.new select,body.new .seedfield,body.new .txtfield{height:34px;font-family:inherit;font-size:14px;color:var(--txt);border-radius:8px;padding:0 9px;min-width:0}
+  .txtfield{background:var(--panel);border:1px solid var(--line)}
+  body.new .fxselect.on{background:var(--panel);color:var(--txt);box-shadow:inset 0 0 0 1px var(--acc)}
+  body.new .fxpick .star{width:36px;padding:0;font-size:17px;font-weight:400}
+  body.new .playbar .mini{height:34px;font-size:14px;border-radius:8px}
+  body.new .rows{display:flex;flex-direction:column;gap:3px}
+  body.new .row{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;margin:0;min-height:29px}
+  body.new .row:has(>.val:not(.oldonly)){grid-template-columns:104px minmax(0,1fr) minmax(52px,auto)}
+  body.new .row label{font-size:14px;color:var(--txt)}
+  body.new .row .val{font-weight:600;font-family:inherit;font-size:14px;white-space:nowrap}
+  body.new .row select{width:100%}
+  body.new .row input[type=range]{width:100%;margin:0}
+  body.new input[type=checkbox]{width:18px;height:18px;justify-self:start;margin:0}
+  body.new input[type=color]{width:40px;height:30px;justify-self:start}
+  body.new .arrows{display:flex;gap:6px}
+  .ar,.pick{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;cursor:pointer}
+  .ar{width:36px;height:31px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .ar:hover,.pick:hover{border-color:var(--acc2)}
+  .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:4px}
+  .pick{min-height:34px;padding:4px 6px;font-weight:600;font-size:14px}
+  body.new .acc{border:1px solid var(--line);border-radius:11px;flex:none}
+  body.new .acc details+details{border-top:1px solid var(--line)}
+  body.new .acc summary{list-style:none;display:flex;align-items:center;gap:10px;height:37px;padding:0 13px;font-weight:600;cursor:pointer;border-radius:10px}
+  body.new .acc summary::-webkit-details-marker{display:none}
+  body.new .acc summary:hover{background:var(--panel)}
+  body.new .acc summary::before{content:"";width:7px;height:7px;border:solid #98a2b5;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 3px 0 0}
+  body.new .acc details[open] summary::before{transform:rotate(45deg)}
+  body.new .acc summary span{margin-left:auto;font-weight:400;color:#98a2b5;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.new .acc .in{padding:4px 13px 14px;display:flex;flex-direction:column;gap:8px}
+  body.new .filerow{margin:0}
+  body.new .filename{font-family:inherit;font-size:13px}
+  body.new .sublabel{font-size:14px;color:var(--txt);margin:4px 0 6px}
+  body.new .hint{font-size:13px;margin:0!important}
+  body.new #fxBox{display:flex;flex-direction:column;gap:3px}
+  body.new #fxBox .filerow{margin-top:4px}
+  body.new .nologo #logoClear,body.new .nosound #soundClear,body.new .nosound #volRow,body.new .nosound #fadeRow,
+  body.new .nologo #logoName,body.new .nosound #soundName{display:none}
+  body.new .anchorgrid{grid-template-columns:repeat(3,28px);grid-template-rows:repeat(3,22px);gap:4px}
+  .plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .plist div{display:flex;min-width:0}
+  .plist .pick{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:13px}
+  .plist .del{flex:none;width:28px;margin-left:-1px;border-radius:0 8px 8px 0}
+  .plist .hasdel .pick:first-child{border-radius:8px 0 0 8px}
+
+  body.new .stage{padding:16px 20px;gap:12px}
+  body.new .preview-card{flex:1;min-height:170px;background:none;border:none;border-radius:0;display:flex;align-items:center;justify-content:center;gap:16px}
+  body.new .preview-card canvas{border-radius:13px;box-shadow:0 0 0 1px var(--line);flex:none}
+  body.new .checker,body.new .scenebadge{display:none}
+  #needPics{position:absolute;background:#0d0f14;border-radius:10px;padding:14px 20px;font-weight:600}
+  body.new .playbar{gap:14px}
+  body.new .playbar #play{width:40px;height:40px;color:#1a0610;flex:none}
+  body.new .track{flex:1;position:relative;height:42px;min-width:120px}
+  .half{position:absolute;top:7px;height:8px}
+  .half.a{left:0;background:#5b7fc4;border-radius:4px 0 0 4px}
+  .half.b{right:0;background:#3f9a72;border-radius:0 4px 4px 0}
+  body.new .track input{position:absolute;left:0;top:1px;width:100%;height:20px;margin:0;-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+  body.new .track input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #000a}
+  .cap{position:absolute;top:23px;font-size:13px;font-weight:600}
+  .cap.a{left:0;color:#a9c1f0}.cap.b{right:0;color:#8ed6b4}
+  body.new .tpoint{font-family:inherit;font-size:13px;color:#98a2b5}
+  body.new .gen{height:52px;padding:0;color:#1a0610;font-size:17px}
+  body.new .genalt{height:52px;padding:0 18px;font-size:14px}
+  body.new.working .actions{display:none}
+  body.new .progress{border-radius:11px;flex:none}
+  body.new .progress.show{border:1px solid var(--line);background:#0a0c11;padding:14px 16px;margin:0;max-height:110px}
+  body.new .progress-label{font-family:inherit;font-size:13px;color:#98a2b5}
+  body.new .result{flex:none}
+  body.new .result.show{max-height:320px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+  body.new .result h3{font-size:16px;margin:0;color:var(--good)}
+  body.new .result .meta{grid-column:1/-1;line-height:1.6;font-family:inherit;font-size:13px;color:#98a2b5}
+  body.new .result .save{padding:0 20px;height:42px;border-radius:9px;font-weight:700;font-size:15px}
+  body.new .result .meta{order:3}
+  body.new .result ol{grid-column:1/-1;margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.45}
+  @media (max-width:1040px){body.new .wrap{grid-template-columns:324px 1fr} body.new .sub{display:none}}
 </style>
 </head>
-<body>
+<body class="new">
 <div class="updatebar" id="updateBar">
   <span class="tag" id="updateTag">NEW</span>
   <span><b id="updateText">A new version is out.</b></span>
-  <span class="grow" id="updateSub">You are on 1.0.0.</span>
+  <span class="grow" id="updateSub">You are on an older version.</span>
   <button class="get" id="updateGet">Download</button>
   <button class="later" id="updateLater">Not now</button>
 </div>
 
 <header>
   <h1>Stinger Studio<span class="dot">.</span></h1>
-  <span class="sub">OBS stinger transitions from your images</span>
+  <span class="sub oldonly">OBS stinger transitions from your images</span>
+  <span class="sub newonly">Make a transition that plays when you switch scenes in OBS</span>
   <span class="ver" id="ver" title="Click to check for updates"></span>
   <span class="status" id="status">checking…</span>
+  <span class="hdbtns">
+    <button class="mini newonly" id="undoBtn" title="Ctrl + Z">Undo</button>
+    <button class="mini newonly" id="redoBtn" title="Ctrl + Y">Redo</button>
+    <button class="mini" id="layoutBtn">Old layout</button>
+  </span>
 </header>
 
+<!-- Both layouts use the same controls. Each box below lists the rows it holds
+     in data-rows, and applyLayout() moves them into the layout that is on. -->
 <div class="wrap">
-  <div class="controls">
-    <div class="group">
-      <label>Preset</label>
-      <div class="row">
-        <select id="preset" style="flex:1"><option value="">— none —</option></select>
-      </div>
-      <div class="filerow">
-        <button class="mini" id="presetSave" style="flex:1">Save as…</button>
-        <button class="mini danger" id="presetDel" style="flex:1">Delete</button>
-      </div>
+  <div class="controls" id="controls">
+    <div class="oldonly">
+      <div class="group"><label>Preset</label><div data-rows="presetRow presetBtns"></div></div>
+      <div class="group"><label>Images</label><div data-rows="drop thumbs weightNote"></div></div>
+      <div class="group"><label>Style</label><div data-rows="styles"></div>
+        <div class="sublabel">Effects (no images needed)</div>
+        <div data-rows="fxPick dirRow dirOutRow layerRow"></div></div>
+      <div class="group" id="fxGroup"><label id="fxGroupLabel">Effect settings</label><div data-rows="fxBox"></div></div>
+      <div class="group"><label>Adjust</label><div data-rows="sizeRow densRow varyRow durRow holdRow infracRow easingRow"></div></div>
+      <div class="group"><label>Logo</label><div data-rows="logoRow logoOpts"></div></div>
+      <div class="group" id="imgFxGroup"><label>Image effects</label><div data-rows="outlineRow outlineColRow shadowRow"></div></div>
+      <div class="group"><label>Output</label><div data-rows="shapeRow resRow fpsRow qualityRow fmtRow matteNote pngNote soundRow volRow fadeRow seedRow"></div></div>
     </div>
 
-    <div class="group">
-      <label>Images</label>
-      <div class="drop" id="drop">
-        <p><b>Drop images</b> or click<br>PNG, GIF and animated WebP work</p>
-        <input type="file" id="file" accept="image/*" multiple hidden>
-      </div>
-      <div class="thumbs" id="thumbs"></div>
-      <div class="note" id="weightNote" style="display:none;margin-top:7px">
-        Click an image to make it show up more often.
-      </div>
-    </div>
-
-    <div class="group">
-      <label>Style</label>
-      <div class="styles" id="styles"></div>
-      <div class="sublabel">Effects (no images needed)</div>
-      <select id="fxSelect" class="fxselect"></select>
-      <div class="row hide" id="dirRow" style="margin-top:10px">
-        <label>Direction in</label>
-        <select id="dir"></select>
-      </div>
-      <div class="row hide" id="dirOutRow">
-        <label>Direction out</label>
-        <select id="dirOut"></select>
-      </div>
-    </div>
-
-    <div class="group hide" id="fxGroup">
-      <label>Effect settings</label>
-      <div id="fxColourRows"></div>
-      <div class="row hide" id="fxGradRow"><label>Gradient</label><input type="checkbox" id="fxGrad" checked></div>
-      <div class="row hide" id="fxDropsRow"><label>Drops</label>
-        <select id="fxDrops">
-          <option value="1">1 (one big drop)</option><option value="2">2</option>
-          <option value="3">3</option><option value="4">4</option><option value="6">6</option>
-          <option value="8">8</option><option value="9">9</option><option value="12" selected>12</option>
-        </select>
-      </div>
-      <div class="row" id="fxHueRow"><label>Hue</label><input type="range" id="fxHue" min="-180" max="180" step="1" value="0"><span class="val" id="fxHueV">0°</span></div>
-      <div class="row" id="fxSatRow"><label>Saturation</label><input type="range" id="fxSat" min="0" max="200" step="1" value="100"><span class="val" id="fxSatV">100%</span></div>
-      <div class="row hide" id="fxTintRow"><label>Tint</label><input type="color" id="fxTint" value="#ffffff"></div>
-      <div class="filerow">
-        <button class="mini" id="fxRandom" style="flex:1">Random colours</button>
-        <button class="mini" id="fxReset" style="flex:1">Reset colours</button>
-      </div>
-    </div>
-
-    <div class="group">
-      <label>Adjust</label>
-      <div class="row" id="sizeRow"><label>Image size</label><input type="range" id="size" min="80" max="500" step="10" value="160"><span class="val" id="sizeV">160px</span></div>
-      <div class="row" id="densRow"><label>Amount</label><input type="range" id="dens" min="1" max="3.5" step="0.1" value="2.0"><span class="val" id="densV">2.0×</span></div>
-      <div class="row" id="varyRow"><label>Size variety</label><input type="range" id="vary" min="0" max="60" step="1" value="0"><span class="val" id="varyV">off</span></div>
-      <div class="row"><label>Duration</label><input type="range" id="dur" min="0.6" max="5" step="0.1" value="1.2"><span class="val" id="durV">1.2s</span></div>
-      <div class="row"><label>Hold</label><input type="range" id="hold" min="0" max="0.5" step="0.02" value="0.08"><span class="val" id="holdV">0.08</span></div>
-      <div class="row"><label>Transition point</label><input type="range" id="infrac" min="0.2" max="0.8" step="0.01" value="0.5"><span class="val" id="infracV">50%</span></div>
-      <div class="row"><label>Easing</label>
-        <select id="easing">
-          <option value="smooth">smooth</option>
-          <option value="linear">linear</option>
-          <option value="overshoot">overshoot</option>
-          <option value="bounce">bounce</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="group">
-      <label>Logo</label>
-      <div class="filerow">
-        <button class="mini" id="logoPick">Logo…</button>
-        <span class="filename" id="logoName">none</span>
-        <button class="mini danger" id="logoClear">×</button>
-        <input type="file" id="logoFile" accept="image/*" hidden>
-      </div>
-      <div id="logoOpts" style="display:none">
-        <div class="row"><label>Size</label><input type="range" id="logoSize" min="5" max="90" step="1" value="30"><span class="val" id="logoSizeV">30%</span></div>
-        <div class="row"><label>Position</label><div class="anchorgrid" id="anchorGrid"></div></div>
-        <div class="row"><label>Nudge X</label><input type="range" id="logoDx" min="-40" max="40" step="1" value="0"><span class="val" id="logoDxV">0%</span></div>
-        <div class="row"><label>Nudge Y</label><input type="range" id="logoDy" min="-40" max="40" step="1" value="0"><span class="val" id="logoDyV">0%</span></div>
-        <div class="row"><label>Entry</label><select id="logoIn"></select></div>
-        <div class="row"><label>Exit</label><select id="logoOut"></select></div>
-        <div class="hint" id="logoHint" style="display:none"></div>
-      </div>
-    </div>
-
-    <div class="group" id="imgFxGroup">
-      <label>Image effects</label>
-      <div class="row"><label>Outline</label><input type="range" id="outline" min="0" max="4" step="1" value="0"><span class="val" id="outlineV">off</span></div>
-      <div class="row"><label>Outline colour</label><input type="color" id="outlineColor" value="#000000"></div>
-      <div class="row"><label>Drop shadow</label><input type="checkbox" id="shadow"></div>
-    </div>
-
-    <div class="group">
-      <label>Output</label>
-      <div class="row"><label>Resolution</label>
-        <select id="res">
-          <option value="1920x1080">1920×1080</option>
-          <option value="2560x1440">2560×1440</option>
-          <option value="3840x2160">3840×2160 (4K)</option>
-          <option value="1280x720">1280×720</option>
-        </select>
-      </div>
-      <div class="row"><label>FPS</label><input type="range" id="fps" min="0" max="5" step="1" value="1"><span class="val" id="fpsV">30</span></div>
-      <div class="row"><label>Quality</label><input type="range" id="quality" min="18" max="40" step="1" value="28"><span class="val" id="qualityV">28</span></div>
-      <div class="row"><label>Format</label>
-        <select id="fmt">
-          <option value="webm">WebM (VP9 alpha)</option>
-          <option value="mov">MOV (ProRes 4444)</option>
-          <option value="png">PNG sequence</option>
-        </select>
-      </div>
-      <div class="hint" id="pngNote" style="display:none;margin:-6px 0 12px">
-        Sound is not included in a PNG sequence.
-      </div>
-      <div class="filerow">
-        <button class="mini" id="soundPick">Sound…</button>
-        <span class="filename" id="soundName">none</span>
-        <button class="mini danger" id="soundClear">×</button>
-        <input type="file" id="soundFile" accept="audio/*" hidden>
-      </div>
-      <div class="row"><label>Volume</label><input type="range" id="vol" min="0" max="100" step="1" value="100"><span class="val" id="volV">100%</span></div>
-      <div class="row"><label>Fade out</label><input type="checkbox" id="fadeOut"></div>
-      <div class="filerow">
-        <input class="seedfield" id="seed" value="12345" inputmode="numeric">
-        <button class="mini" id="reroll" title="Random seed">🎲</button>
-      </div>
+    <section class="g newonly"><div class="ghead"><h2>Images</h2><span class="hintline" id="moreHint">Click one to show it more often</span></div>
+      <div class="dropbox" data-rows="thumbs drop"></div></section>
+    <section class="g newonly"><h2>Style</h2><div class="g" data-rows="styles fxPick"></div></section>
+    <section class="g newonly" style="gap:5px"><h2>Adjust</h2>
+      <div class="rows" data-rows="durRow sizeRow densRow dirRow"></div><div id="fxSlotMain"></div></section>
+    <div class="acc newonly">
+      <details name="opts" id="accLogo"><summary>Logo<span id="sumLogo">Optional</span></summary><div class="in">
+        <p class="hintline">Lands on top while the screen is covered.</p><div class="g" data-rows="logoRow logoOpts"></div></div></details>
+      <details name="opts" id="accSound"><summary>Sound<span id="sumSound">Optional</span></summary><div class="in">
+        <p class="hintline">Plays along with your transition.</p><div class="g" data-rows="soundRow volRow fadeRow"></div></div></details>
+      <details name="opts" id="accVideo"><summary>Video<span id="sumVideo"></span></summary><div class="in" data-rows="shapeRow resRow fpsRow qualityRow fmtRow matteNote pngNote"></div></details>
+      <details name="opts" id="accMore"><summary>More options</summary><div class="in">
+        <div data-rows="holdRow"></div><p class="hintline">How long the screen stays covered.</p>
+        <div data-rows="infracRow"></div><p class="hintline">When the new scene takes over.</p>
+        <div class="g" data-rows="easingRow dirOutRow varyRow outlineRow outlineColRow shadowRow layerRow"></div>
+        <div id="fxSlotLayer"></div>
+        <div data-rows="seedRow"></div></div></details>
+      <details name="opts" id="accPreset"><summary>Presets</summary><div class="in">
+        <div class="plist" id="presetList"></div>
+        <div class="filerow"><input class="txtfield" id="presetName" placeholder="Name" maxlength="40" aria-label="Preset name" style="flex:1"><button class="mini" id="presetSave2">Save my settings</button></div></div></details>
     </div>
   </div>
 
   <div class="stage">
-    <div class="preview-card">
+    <div class="preview-card" id="preview">
       <div class="checker"></div>
       <div class="scenebadge" id="badge">Scene A</div>
-      <canvas id="cv" width="640" height="360"></canvas>
+      <canvas id="cv" width="960" height="540" role="img" aria-label="Preview"></canvas>
+      <canvas id="cv2" width="405" height="720" role="img" aria-label="Vertical preview"></canvas>
+      <div id="needPics" class="newonly">Add images on the left, or pick an effect.</div>
     </div>
 
     <div class="playbar">
-      <button id="play">❚❚</button>
-      <input type="range" id="scrub" min="0" max="100" value="0">
-      <span class="tpoint">transition point: <b id="tpt">600 ms</b></span>
+      <button id="play" aria-label="Pause" title="Space">❚❚</button>
+      <div class="track">
+        <span class="half a newonly" id="halfA"></span><span class="half b newonly" id="halfB"></span>
+        <input type="range" id="scrub" min="0" max="100" step="0.1" value="0" aria-label="Move through the preview">
+        <span class="cap a newonly">Old scene</span><span class="cap b newonly">New scene</span>
+      </div>
+      <span class="tpoint" id="tpWrap"><span class="oldonly">transition point: </span><span class="newonly">Transition point </span><b id="tpt">2500 ms</b></span>
       <button class="mini" id="copyTpt" title="Copy the number for OBS">Copy</button>
     </div>
+    <div class="keys oldonly"><kbd>Space</kbd> play or pause &nbsp; <kbd>←</kbd><kbd>→</kbd> step &nbsp;
+      <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo &nbsp; <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo &nbsp;
+      <kbd>Ctrl</kbd>+<kbd>Enter</kbd> generate &nbsp; <kbd>Ctrl</kbd>+<kbd>S</kbd> save</div>
 
     <div class="actions">
-      <button class="gen" id="gen">Generate WebM</button>
-      <button class="genalt" id="genAll">Render all styles</button>
+      <button class="gen" id="gen" title="Ctrl + Enter">Generate</button>
+      <button class="genalt" id="genAll" data-new="Generate every style">Render all styles</button>
     </div>
-    <div class="note" id="estimate"></div>
+    <div class="note oldonly" id="estimate"></div>
 
-    <div class="progress" id="progress">
-      <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+    <div class="errbar hide" id="errBar" role="alert">
+      <div class="grow"><b id="errTitle"></b><div id="errMsg"></div><details id="errMore"><summary>Details</summary><pre id="errText"></pre></details></div>
+      <button class="mini" id="errClose">Close</button>
+    </div>
+
+    <div class="progress" id="progress" aria-live="polite">
+      <div class="prow"><div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+        <button class="mini" id="cancelBtn">Cancel</button></div>
       <div class="progress-label" id="progLabel">Starting…</div>
     </div>
 
     <div class="result" id="result">
       <h3 id="resTitle">Done</h3>
+      <button class="save newonly" id="saveBtn2">Save file</button>
       <div class="meta" id="resMeta"></div>
-      <div class="errtext" id="errText" style="display:none"></div>
-      <div class="filerow" style="margin-top:12px;margin-bottom:0">
-        <button class="save" id="saveBtn" style="display:none;margin-top:0">Save file…</button>
-        <button class="mini" id="copyTpt2" style="display:none">Copy transition point</button>
-        <button class="mini" id="openFolder" style="display:none">Open folder</button>
+      <ol id="resSteps" class="newonly"></ol>
+      <div class="filerow oldonly" style="margin-top:12px;margin-bottom:0">
+        <button class="save" id="saveBtn" style="margin-top:0">Save file…</button>
+        <button class="mini" id="copyTpt2">Copy transition point</button>
+        <button class="mini" id="openFolder">Open folder</button>
       </div>
     </div>
-
-    <div class="note" id="obsNote" style="display:none">
-      In OBS: <b>Scene Transitions → + → Stinger</b> → pick this file → set the
-      <b>transition point</b> shown above. Preview here is an approximation; the
-      saved file is the real transparent render.
-    </div>
+    <div class="note oldonly" id="obsNote" style="display:none"></div>
   </div>
 </div>
+
+<div id="parts" hidden>
+  <div class="row" id="presetRow"><select id="preset" style="flex:1" aria-label="Preset"><option value="">None</option></select></div>
+  <div class="filerow" id="presetBtns">
+    <button class="mini" id="presetSave" style="flex:1">Save as…</button>
+    <button class="mini danger" id="presetDel" style="flex:1">Delete</button>
+  </div>
+  <div class="drop" id="drop" role="button" tabindex="0">
+    <p class="oldonly"><b>Drop images</b> or click<br>PNG, GIF and animated WebP work</p>
+    <span class="newonly" id="dropText">Drop images here or click</span>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="note oldonly" id="weightNote" style="display:none;margin-top:7px">Click an image to make it show up more often.</div>
+  <div class="styles" id="styles"></div>
+  <div class="fxpick" id="fxPick">
+    <select id="fxSelect" class="fxselect" aria-label="Effects, no images needed"></select>
+    <button class="mini star" id="fxStar" title="Add to favourites">☆</button>
+  </div>
+  <div class="row" id="dirRow"><label data-new="Direction">Direction in</label>
+    <select id="dir" class="oldonly"></select><div class="arrows newonly" id="dirArrows"></div></div>
+  <div class="row" id="dirOutRow"><label data-new="Leaves toward">Direction out</label><select id="dirOut"></select></div>
+  <div id="layerRow"><div class="sublabel">Effect behind the images</div>
+    <div class="fxpick"><select id="fxLayer" aria-label="Effect behind the images"></select>
+      <button class="mini star" id="layerStar" title="Add to favourites">☆</button></div></div>
+  <div id="fxBox">
+    <div class="row" id="fxDirRow"><label>Effect direction</label><select id="fxDir"></select></div>
+    <div id="fxColourRows"></div>
+    <div class="row" id="fxGradRow"><label>Gradient</label><input type="checkbox" id="fxGrad" checked></div>
+    <div class="row" id="fxDropsRow"><label>Drops</label>
+      <select id="fxDrops">
+        <option value="1">1 (one big drop)</option><option value="2">2</option>
+        <option value="3">3</option><option value="4">4</option><option value="6">6</option>
+        <option value="8">8</option><option value="9">9</option><option value="12" selected>12</option>
+      </select></div>
+    <div class="row" id="fxHueRow"><label data-new="Colour">Hue</label><input type="range" id="fxHue" min="-180" max="180" step="1" value="0"><span class="val" id="fxHueV">0°</span></div>
+    <div class="row" id="fxSatRow"><label data-new="Colour strength">Saturation</label><input type="range" id="fxSat" min="0" max="200" step="1" value="100"><span class="val" id="fxSatV">100%</span></div>
+    <div class="row" id="fxTintRow"><label>Tint</label><input type="color" id="fxTint" value="#ffffff"></div>
+    <div class="filerow">
+      <button class="mini" id="fxRandom" style="flex:1">Random colours</button>
+      <button class="mini" id="fxReset" style="flex:1">Reset colours</button>
+    </div>
+  </div>
+  <div class="row" id="sizeRow"><label>Image size</label><input type="range" id="size" min="80" max="500" step="10" value="160"><span class="val" id="sizeV"></span></div>
+  <div class="row" id="densRow"><label data-new="How many">Amount</label><input type="range" id="dens" min="1.5" max="3.5" step="0.1" value="2.0"><span class="val" id="densV"></span></div>
+  <div class="row" id="varyRow"><label data-new="Mixed sizes">Size variety</label><input type="range" id="vary" min="0" max="60" step="1" value="0"><span class="val" id="varyV"></span></div>
+  <div class="row" id="durRow"><label data-new="Length">Duration</label><input type="range" id="dur" min="1" max="10" step="0.1" value="5"><span class="val" id="durV"></span></div>
+  <div class="row" id="holdRow"><label>Hold</label><input type="range" id="hold" min="0" max="0.5" step="0.02" value="0.08"><span class="val" id="holdV"></span></div>
+  <div class="row" id="infracRow"><label data-new="Scene change">Transition point</label><input type="range" id="infrac" min="0.2" max="0.8" step="0.01" value="0.5"><span class="val" id="infracV"></span></div>
+  <div class="row" id="easingRow"><label data-new="Movement">Easing</label>
+    <select id="easing">
+      <option value="smooth" data-new="Smooth">smooth</option>
+      <option value="linear" data-new="Steady">linear</option>
+      <option value="overshoot" data-new="Springy">overshoot</option>
+      <option value="bounce" data-new="Bouncy">bounce</option>
+    </select></div>
+  <div class="filerow" id="logoRow">
+    <button class="mini" id="logoPick" data-new="Choose a logo">Logo…</button>
+    <span class="filename" id="logoName">none</span>
+    <button class="mini danger" id="logoClear" aria-label="Remove logo">×</button>
+    <input type="file" id="logoFile" accept="image/*" hidden>
+  </div>
+  <div id="logoOpts" style="display:none"><div class="rows">
+    <div class="row"><label>Size</label><input type="range" id="logoSize" min="5" max="90" step="1" value="30"><span class="val" id="logoSizeV">30%</span></div>
+    <div class="row"><label>Position</label><div class="anchorgrid" id="anchorGrid"></div></div>
+    <div class="row"><label data-new="Move sideways">Nudge X</label><input type="range" id="logoDx" min="-40" max="40" step="1" value="0"><span class="val" id="logoDxV">0%</span></div>
+    <div class="row"><label data-new="Move up/down">Nudge Y</label><input type="range" id="logoDy" min="-40" max="40" step="1" value="0"><span class="val" id="logoDyV">0%</span></div>
+    <div class="row"><label data-new="Comes in">Entry</label><select id="logoIn"></select></div>
+    <div class="row"><label data-new="Goes out">Exit</label><select id="logoOut"></select></div>
+    <div class="hint" id="logoHint" style="display:none"></div>
+  </div></div>
+  <div class="row" id="outlineRow"><label>Outline</label><input type="range" id="outline" min="0" max="4" step="1" value="0"><span class="val" id="outlineV"></span></div>
+  <div class="row" id="outlineColRow"><label>Outline colour</label><input type="color" id="outlineColor" value="#000000"></div>
+  <div class="row" id="shadowRow"><label data-new="Shadow">Drop shadow</label><input type="checkbox" id="shadow"></div>
+  <div id="shapeRow">
+    <div class="row oldonly"><label>Shape</label><select id="shape"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="both">Both</option></select></div>
+    <div class="three newonly" id="shapeBtns" role="group" aria-label="Shape of your stream">
+      <button class="pick" data-v="h" title="Normal streams">Horizontal</button><button class="pick" data-v="v" title="Streams made for phones">Vertical</button><button class="pick" data-v="both" title="Makes one of each">Both</button></div>
+  </div>
+  <div class="row" id="resRow"><label>Resolution</label>
+    <select id="res">
+      <option value="1920x1080" data-new="1080p">1920×1080</option>
+      <option value="2560x1440" data-new="1440p">2560×1440</option>
+      <option value="3840x2160" data-new="4K">3840×2160 (4K)</option>
+      <option value="1280x720" data-new="720p">1280×720</option>
+    </select></div>
+  <div class="row" id="fpsRow"><label>FPS</label><input type="range" id="fps" class="oldonly" min="0" max="5" step="1" value="1"><span class="val oldonly" id="fpsV">30</span><select id="fpsSel" class="newonly" aria-label="FPS"></select></div>
+  <div class="row" id="qualityRow"><label>Quality</label><input type="range" id="quality" class="oldonly" min="18" max="40" step="1" value="28"><span class="val oldonly" id="qualityV">28</span>
+    <select id="qualitySel" class="newonly" aria-label="Quality"><option value="34">Smaller file</option><option value="28">Balanced</option><option value="22">Best picture</option></select></div>
+  <div class="row" id="fmtRow"><label data-new="File type">Format</label>
+    <select id="fmt">
+      <option value="webm" data-new="WebM, best for OBS">WebM (VP9 alpha)</option>
+      <option value="mov" data-new="MOV, for video editing">MOV (ProRes 4444)</option>
+      <option value="png" data-new="PNG pictures">PNG sequence</option>
+      <option value="matte">WebM with track matte</option>
+    </select></div>
+  <div class="hint" id="matteNote" style="display:none;margin:-6px 0 12px">For the Track Matte mode in OBS. The new scene shows up behind the images as they pass, instead of switching all at once.</div>
+  <div class="hint" id="pngNote" style="display:none;margin:-6px 0 12px">Sound is not included in a PNG sequence.</div>
+  <div class="filerow" id="soundRow">
+    <button class="mini" id="soundPick" data-new="Choose a sound">Sound…</button>
+    <span class="filename" id="soundName">none</span>
+    <button class="mini danger" id="soundClear" aria-label="Remove sound">×</button>
+    <input type="file" id="soundFile" accept="audio/*" hidden>
+  </div>
+  <div class="row" id="volRow"><label>Volume</label><input type="range" id="vol" min="0" max="100" step="1" value="100"><span class="val" id="volV">100%</span></div>
+  <div class="row" id="fadeRow"><label>Fade out</label><input type="checkbox" id="fadeOut"></div>
+  <div class="row" id="seedRow"><label data-new="Layout">Seed</label><div class="filerow" style="margin:0;flex:1">
+    <input class="seedfield" id="seed" value="12345" inputmode="numeric" title="Use the same number to get the same layout again">
+    <button class="mini" id="reroll" data-new="Shuffle" title="Mix up where everything lands">🎲</button></div></div>
+</div>
+
+<div class="modal hide" id="pickAll" role="dialog" aria-modal="true" aria-labelledby="pickAllT">
+  <div class="sheet"><header><h2 id="pickAllT">Which styles do you want?</h2></header>
+    <div class="body" id="pickAllBody"></div>
+    <div class="foot"><span id="pickAllCount" style="margin-right:auto"></span><button class="mini" id="pickAllNo">Cancel</button><button class="save" id="pickAllGo" style="background:var(--acc);color:#1a0610;border:none;border-radius:8px;height:38px;padding:0 18px;font-weight:700;cursor:pointer">Generate</button></div></div>
+</div>
+<div class="toast" id="toast"></div>
 
 <script>
 const STYLES=["rain","burst","swipe","spiral","swarm",
@@ -356,8 +545,8 @@ const DIR_OPTS={downpour:["down","up"],
 const DIR_OUT_STYLES=["rain","swipe","wipe","wave"];
 const OPPOSITE={left:"right",right:"left",up:"down",down:"up"};
 const FPS_STEPS=[24,30,48,60,90,120];
-const EXT={webm:".webm",mov:".mov",png:".zip"};
-const FMT_LABEL={webm:"WebM",mov:"MOV",png:"PNG sequence"};
+const EXT={webm:".webm",mov:".mov",png:".zip",matte:".webm"};
+const FMT_LABEL={webm:"WebM",mov:"MOV",png:"PNG sequence",matte:"WebM matte"};
 const STAGGER=0.4;
 // styles that need no images (mirrors effects.EFFECTS); the maths is further down
 const EFFECTS=["static","glitch","smoke","water","circle","ink",
@@ -395,7 +584,6 @@ const FX_SALT={static:11,glitch:23,smoke:37,water:41,circle:67,ink:79,
   lightning:83,pixelate:89,vhs:97,crt:101,glass:103,splatter:107,warp:109,
   blinds:113,diamond:127,portal:131,
   clouds:137,rainglass:139,snow:149,bubbles:151,sand:157,matrix:163,hologram:167,signal:173,datamosh:179,filmburn:181,grain:191,channel:193,bitwipe:197,iris:199,page:211,curtain:223,tiles:227,radial:229,zoomblur:233,liquid:239,bars:241,blobs:251,aurora:257,speed:263,energy:269,loading:271,health:277,lag:281};
-function isEffect(s){return EFFECTS.includes(s)}
 // effects with their own colour pickers: defaults, and what each one is called
 const FX_DEFAULT_COLOURS={circle:["#5cc8ff","#ff5c8a"],diamond:["#ff5c8a","#d94073"],
   blinds:["#ff5c8a","#7340d9"],iris:["#0d0f14","#ff5c8a"],page:["#f4efe6"],
@@ -426,18 +614,34 @@ const LOGO_ENTRY=0.4, LOGO_EXIT=0.4;
 const LOGO_MIN_HOLD=0.26;
 
 let emotes=[]; let style="rain";
+// an effect playing behind the images (image styles only), and the starred effects
+let fxLayer="", favs=[];
+// the effect whose settings are on show: the style itself, or the one behind
+function fxName(){return isEffect(style)?style:(fxLayer||"")}
 let logo=null, logoAnchor="mc";
 let playing=true, tNorm=0, lastTs=0;
-let lastOut=null, lastFmt="webm", lastFolder=null, lastTptMs=0;
+let lastFolder=null, lastTptMs=0;
 let audioFile=null, previewAudio=null;
 let presets=[];
 
 const $=id=>document.getElementById(id);
-const cv=$("cv"), ctx=cv.getContext("2d");
-const CW=640, CH=360;
+// The preview can show one or two canvases, horizontal and vertical. The
+// drawing code below works on "the current one": paint() points these at each
+// canvas in turn.
+let ctx=null, CW=960, CH=540, cur=null, sprites=[], viewScale=1, renderW=1920, renderH=1080;
+const VIEW_H={cv:$("cv")}, VIEW_V={cv:$("cv2")};
+for(const v of [VIEW_H,VIEW_V]){v.ctx=v.cv.getContext("2d");v.sprites=[];v.fxCanvas=document.createElement("canvas");v.fxKey="";v.rows={}}
+let layout="new", dirty=true;
+const isNew=()=>layout==="new";
+const LOOK={rain:"Falls from the top",burst:"Flies in from all around",swipe:"Sweeps across the screen",
+  spiral:"Spins in",swarm:"Rushes in from every side",rows:"Lines slide in sideways",
+  columns:"Lines slide up and down",downpour:"Keeps falling without a stop",zoom:"Grows out from the middle",
+  wipe:"Sweeps in from a corner",shockwave:"Closes in like a ring",vortex:"Swirls like a drain",
+  popcorn:"Pops up all over",wave:"Rolls in like a wave",shatter:"Breaks and falls away"};
 
 // ---- backend readiness ----
 window.addEventListener('pywebviewready', async ()=>{
+  try{ applyLayout(await window.pywebview.api.get_layout()); }catch(e){}
   try{
     const r=await window.pywebview.api.ffmpeg_ok();
     const s=$("status");
@@ -445,6 +649,7 @@ window.addEventListener('pywebviewready', async ()=>{
     else{s.textContent="ffmpeg not found";s.classList.add("bad");}
   }catch(e){$("status").textContent="bridge error";$("status").classList.add("bad");}
   loadPresets();
+  loadFavourites();
   showVersion();
   checkUpdate();
 });
@@ -509,16 +714,42 @@ $("updateLater").onclick=async ()=>{
 // ---- file loading ----
 const drop=$("drop"), fileInput=$("file");
 drop.onclick=()=>fileInput.click();
-drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
-drop.ondragleave=()=>drop.classList.remove("over");
-drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");addFiles(e.dataTransfer.files)};
-fileInput.onchange=e=>addFiles(e.target.files);
+drop.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();fileInput.click()}};
+fileInput.onclick=e=>e.stopPropagation();
+// empty the box afterwards, or picking the same file again does nothing
+fileInput.onchange=e=>{addFiles([...e.target.files]);fileInput.value=""};
+// Files can be dropped anywhere. Without this the window opened the file and
+// the app was gone.
+let dragDepth=0;
+const hasFiles=e=>!!e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
+window.addEventListener("dragenter",e=>{e.preventDefault();if(hasFiles(e)){dragDepth++;document.body.classList.add("dragging")}});
+window.addEventListener("dragleave",e=>{e.preventDefault();if(--dragDepth<=0){dragDepth=0;document.body.classList.remove("dragging")}});
+window.addEventListener("dragover",e=>e.preventDefault());
+window.addEventListener("drop",e=>{e.preventDefault();dragDepth=0;document.body.classList.remove("dragging");
+  if(e.dataTransfer&&e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])});
 
 // Decode animated GIF / WebP into frames when the browser can. Chromium (which
 // is what the app window runs on) has ImageDecoder; anything else falls back to
 // a single still frame, which the engine still animates correctly on render.
+function loadImage(url){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("not an image"));i.src=url})}
+function readFile(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f)})}
+// Types the render can open by itself. Anything else the window can show, SVG
+// for one, is turned into a PNG first so the render never trips over it.
+const READY_TYPES=["image/png","image/gif","image/webp","image/jpeg","image/bmp"];
+async function openImage(f){
+  let dataUrl=await readFile(f), type=f.type, name=f.name;
+  if(!READY_TYPES.includes(type)){
+    const im=await loadImage(dataUrl), w=im.naturalWidth||512, h=im.naturalHeight||512, k=1024/Math.max(w,h);
+    const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    dataUrl=c.toDataURL("image/png"); type="image/png"; name+=".png";
+  }
+  const anim=await decodeFrames(dataUrl,type), f0=anim.frames[0];
+  return {name,dataUrl,hash:await sha256(dataUrl),frames:anim.frames,durations:anim.durations,total:anim.total,
+          nw:f0.width||f0.naturalWidth||1, nh:f0.height||f0.naturalHeight||1};
+}
 async function decodeFrames(dataUrl,type){
-  const still=await new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.src=dataUrl});
+  const still=await loadImage(dataUrl);
   if(typeof ImageDecoder==="undefined") return {frames:[still],durations:[0],total:0};
   try{
     const buf=await (await fetch(dataUrl)).arrayBuffer();
@@ -556,23 +787,18 @@ async function sha256(text){
   }
 }
 
-function addFiles(list){
-  [...list].forEach(f=>{
-    if(!f.type.startsWith("image/"))return;
-    const reader=new FileReader();
-    reader.onload=async ev=>{
-      const dataUrl=ev.target.result;
-      const anim=await decodeFrames(dataUrl,f.type);
-      const f0=anim.frames[0];
-      emotes.push({name:f.name,dataUrl,hash:await sha256(dataUrl),weight:1,
-                   frames:anim.frames,durations:anim.durations,
-                   total:anim.total,fx:null,fxKey:null,
-                   nw:f0.width||f0.naturalWidth||1, nh:f0.height||f0.naturalHeight||1,
-                   dims:{w:1,h:1}});
-      renderThumbs();buildSprites();
-    };
-    reader.readAsDataURL(f);
-  });
+let uid=0; const allEmotes={};
+async function addFiles(list){
+  const bad=[];
+  for(const f of list){
+    try{
+      if(!f.type.startsWith("image/"))throw new Error("not an image");
+      const e=Object.assign(await openImage(f),{weight:1,fx:null,fxKey:null,dims:{w:1,h:1},uid:++uid});
+      allEmotes[e.uid]=e; emotes.push(e);
+    }catch(err){bad.push(f.name)}
+  }
+  renderThumbs();buildSprites();noteChange();
+  if(bad.length)toast("Couldn't open "+(bad.length>1?bad.length+" files":bad[0]),3000);
 }
 // Built with real nodes rather than an HTML string: a file called
 // <img onerror=…>.png would otherwise be pasted straight into the page.
@@ -582,7 +808,7 @@ function renderThumbs(){
   emotes.forEach((e,i)=>{
     const d=document.createElement("div");
     d.className="thumb";
-    d.title=e.name+"  ("+(e.weight||1)+"× as often)";
+    d.title=e.name+"  ("+(e.weight||1)+"× as often). Click to change.";
     const img=document.createElement("img");
     img.src=e.dataUrl; img.alt="";
     d.appendChild(img);
@@ -595,11 +821,17 @@ function renderThumbs(){
     x.className="x"; x.textContent="×"; x.title="Remove";
     x.onclick=ev=>{ev.stopPropagation();emotes.splice(i,1);renderThumbs();buildSprites();};
     d.appendChild(x);
+    d.tabIndex=0;
+    d.onkeydown=ev=>{if(ev.target===d&&ev.key==="Enter")d.click()};
     d.onclick=()=>{e.weight=((e.weight||1)%3)+1;renderThumbs();buildSprites();};
     t.appendChild(d);
   });
   $("weightNote").style.display=emotes.length?"block":"none";
+  $("moreHint").classList.toggle("hide",!emotes.length);
+  $("dropText").textContent=emotes.length?"+ Add images":"Drop images here or click";
+  syncNeed();
 }
+function syncNeed(){$("needPics").classList.toggle("hide",!!emotes.length||isEffect(style))}
 
 // ---- image effects ----
 // The engine bakes outline/shadow into each image once at load time, which
@@ -671,96 +903,180 @@ function markStyle(){
   document.querySelectorAll(".styles button").forEach(c=>c.classList.toggle("on",c.dataset.s===style));
   fxSel.value=isEffect(style)?style:"";
   fxSel.classList.toggle("on",isEffect(style));
+  syncStars();
 }
 // effects have no images, so the image only controls get out of the way and
 // the colour controls come in
 function syncStyleUi(){
-  const fx=isEffect(style);
-  $("fxGroup").classList.toggle("hide",!fx);
-  $("fxTintRow").classList.toggle("hide",!TINT_EFFECTS.includes(style));
-  const pick=hasPickers(style);
+  const fx=isEffect(style), e=fxName();
+  $("fxGroup").classList.toggle("hide",!e);
+  $("fxBox").classList.toggle("hide",!e);
+  if(isNew())$(fx?"fxSlotMain":"fxSlotLayer").appendChild($("fxBox"));
+  ["outlineRow","shadowRow"].forEach(id=>$(id).classList.toggle("hide",fx));
+  $("outlineColRow").classList.toggle("hide",fx||(isNew()&&!+$("outline").value));
+  syncNeed();
+  $("layerRow").classList.toggle("hide",fx);
+  $("fxGroupLabel").textContent=fx?"Effect settings":"Effect behind settings";
+  $("fxTintRow").classList.toggle("hide",!TINT_EFFECTS.includes(e));
+  const pick=hasPickers(e);
   $("fxHueRow").classList.toggle("hide",pick);
   $("fxSatRow").classList.toggle("hide",pick);
-  $("fxGradRow").classList.toggle("hide",style!=="blinds");
-  $("fxDropsRow").classList.toggle("hide",!DROP_EFFECTS.includes(style));
+  $("fxGradRow").classList.toggle("hide",e!=="blinds");
+  $("fxDropsRow").classList.toggle("hide",!DROP_EFFECTS.includes(e));
+  syncFxDir();
   renderColourRows();
   ["sizeRow","densRow","varyRow"].forEach(id=>$(id).classList.toggle("hide",fx));
   $("imgFxGroup").classList.toggle("hide",fx);
 }
 function addStyleButton(s,parent){
-  const b=document.createElement("button");b.textContent=STYLE_LABEL[s]||s;b.dataset.s=s;
+  const b=document.createElement("button");b.textContent=STYLE_LABEL[s]||s;b.dataset.s=s;b.title=LOOK[s]||"";
   if(s===style)b.classList.add("on");
-  b.onclick=()=>{style=s;markStyle();syncDirection();syncStyleUi();buildSprites()};
+  b.onclick=()=>{const same=s===style;style=s;markStyle();syncDirection(!same);syncStyleUi();buildSprites()};
   parent.appendChild(b);
 }
 STYLES.forEach(s=>addStyleButton(s,sc));
-// effects sit in a dropdown, grouped, since the list keeps growing
-(function(){
+// effects sit in a dropdown, grouped, since the list keeps growing. Starred
+// effects get their own group at the top.
+function fxLabel(e){const lb=STYLE_LABEL[e]||e;return lb[0].toUpperCase()+lb.slice(1)}
+function fillFxSelect(sel,noneText){
+  const keep=sel.value;
+  sel.textContent="";
   const none=document.createElement("option");
-  none.value=""; none.textContent="Pick an effect…";
-  fxSel.appendChild(none);
-  for(const [name,list] of FX_GROUPS){
+  none.value=""; none.textContent=noneText;
+  sel.appendChild(none);
+  const groups=favs.length?[["★ Favourites",favs]].concat(FX_GROUPS):FX_GROUPS;
+  for(const [name,list] of groups){
     const g=document.createElement("optgroup"); g.label=name;
     for(const e of list){
       const o=document.createElement("option");
-      o.value=e; const lb=STYLE_LABEL[e]||e; o.textContent=lb[0].toUpperCase()+lb.slice(1);
+      o.value=e; o.textContent=fxLabel(e);
       g.appendChild(o);
     }
-    fxSel.appendChild(g);
+    sel.appendChild(g);
   }
-  fxSel.onchange=()=>{
-    if(!fxSel.value){markStyle();return}
-    style=fxSel.value;markStyle();syncDirection();syncStyleUi();buildSprites();
-  };
+  sel.value=keep;
+}
+function fillFxSelects(){
+  fillFxSelect(fxSel,isNew()?"Or pick an effect (no images)":"Pick an effect…");
+  fillFxSelect($("fxLayer"),"None");
+  $("fxLayer").value=fxLayer;
   markStyle();
-})();
+}
+function syncStars(){
+  for(const [btn,val] of [[$("fxStar"),fxSel.value],[$("layerStar"),$("fxLayer").value]]){
+    const on=!!val&&favs.includes(val);
+    btn.textContent=on?"★":"☆"; btn.classList.toggle("on",on); btn.disabled=!val;
+    btn.title=!val?"Pick an effect to star it":on?"Remove from favourites":"Add to favourites";
+  }
+}
+function toggleFav(e){
+  if(!e)return;
+  const i=favs.indexOf(e);
+  if(i>=0)favs.splice(i,1); else favs.push(e);
+  fillFxSelects();
+  toast(i>=0?fxLabel(e)+" removed from favourites":fxLabel(e)+" added to favourites");
+  try{window.pywebview.api.set_favourites(favs)}catch(_){}
+}
+async function loadFavourites(){
+  try{
+    const r=await window.pywebview.api.get_favourites();
+    if(r&&r.ok){favs=r.favourites||[];fillFxSelects()}
+  }catch(e){}
+}
+fillFxSelects();
+fxSel.onchange=()=>{
+  if(!fxSel.value){markStyle();return}
+  style=fxSel.value;markStyle();syncDirection(true);syncStyleUi();buildSprites();
+};
+$("fxLayer").onchange=()=>{fxLayer=$("fxLayer").value;syncStars();syncStyleUi();draw()};
+$("fxStar").onclick=()=>toggleFav(fxSel.value);
+$("layerStar").onclick=()=>toggleFav($("fxLayer").value);
+// the effect behind the images has its own direction, the main one is the images'
+function syncFxDir(){
+  const row=$("fxDirRow"), sel=$("fxDir");
+  const opts=!isEffect(style)&&fxLayer?EFFECT_DIRS[fxLayer]:null;
+  if(!opts){row.classList.add("hide");return}
+  row.classList.remove("hide");
+  const prev=sel.value;
+  fillOptions(sel,opts);
+  sel.value=opts.includes(prev)?prev:NATURAL_DIR[fxLayer];
+}
+$("fxDir").onchange=()=>draw();
 $("fxHue").oninput=()=>{$("fxHueV").textContent=$("fxHue").value+"°";draw()};
 $("fxSat").oninput=()=>{$("fxSatV").textContent=$("fxSat").value+"%";draw()};
 $("fxTint").oninput=()=>draw();
 $("fxReset").onclick=()=>{
   $("fxHue").value=0;$("fxSat").value=100;$("fxTint").value="#ffffff";
   $("fxHueV").textContent="0°";$("fxSatV").textContent="100%";
-  if(hasPickers(style)){fxColours[style]=FX_DEFAULT_COLOURS[style].slice();renderColourRows()}
+  const e=fxName();
+  if(hasPickers(e)){fxColours[e]=FX_DEFAULT_COLOURS[e].slice();renderColourRows()}
   draw();
 };
 $("fxRandom").onclick=()=>{
-  if(hasPickers(style)){
-    fxColours[style]=fxColours[style].map(()=>randomColour());renderColourRows();
+  const e=fxName();
+  if(hasPickers(e)){
+    fxColours[e]=fxColours[e].map(()=>randomColour());renderColourRows();
   }else{
     $("fxHue").value=Math.round(Math.random()*360-180);
     $("fxHueV").textContent=$("fxHue").value+"°";
-    if(TINT_EFFECTS.includes(style))$("fxTint").value=randomColour();
+    if(TINT_EFFECTS.includes(e))$("fxTint").value=randomColour();
   }
   draw();
 };
 $("fxGrad").onchange=()=>{renderColourRows();draw()};
 $("fxDrops").onchange=()=>draw();
-function syncDirection(){
-  const opts=DIR_OPTS[style];
-  const row=$("dirRow"), sel=$("dir");
-  const outRow=$("dirOutRow"), outSel=$("dirOut");
-  if(!opts){row.classList.add("hide");outRow.classList.add("hide");return}
-  row.classList.remove("hide");
+const ARROW={left:"M19 12H5M11 6l-6 6 6 6",right:"M5 12h14M13 6l6 6-6 6",up:"M12 19V5M6 11l6-6 6 6",down:"M12 5v14M6 13l6 6 6-6"};
+function fillOptions(sel,opts,first){
+  sel.textContent="";
+  if(first!==undefined)sel.appendChild(new Option(first,""));
+  opts.forEach(o=>sel.appendChild(new Option(o[0].toUpperCase()+o.slice(1),o)));
+}
+function syncArrows(){
+  document.querySelectorAll("#dirArrows .ar").forEach(b=>{const on=b.dataset.d===$("dir").value;
+    b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+}
+// usual: go back to the way this style normally moves, for when it was just
+// picked. Otherwise the direction of the last style carried over.
+function syncDirection(usual){
+  const opts=DIR_OPTS[style], sel=$("dir"), outSel=$("dirOut");
+  $("dirRow").classList.toggle("hide",!opts);
+  const out=!!opts&&DIR_OUT_STYLES.includes(style);
+  $("dirOutRow").classList.toggle("hide",!out);
+  if(!out)outSel.value="";
+  if(!opts)return;
   const prev=sel.value;
-  sel.innerHTML="";
-  opts.forEach(o=>{const op=document.createElement("option");op.value=o;op.textContent=o;sel.appendChild(op)});
-  sel.value=opts.includes(prev)?prev:DIRECTIONAL[style];
-
-  if(!DIR_OUT_STYLES.includes(style)){outRow.classList.add("hide");outSel.value="";return}
-  outRow.classList.remove("hide");
+  fillOptions(sel,opts);
+  sel.value=!usual&&opts.includes(prev)?prev:DIRECTIONAL[style];
+  const box=$("dirArrows"); box.textContent="";
+  ["left","right","up","down"].filter(d=>opts.includes(d)).forEach(d=>{
+    const b=document.createElement("button"); b.className="ar"; b.dataset.d=d; b.title=d[0].toUpperCase()+d.slice(1);
+    b.setAttribute("aria-label",b.title);
+    b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+ARROW[d]+'"/></svg>';
+    b.onclick=()=>{sel.value=d;syncArrows();buildSprites()};
+    box.appendChild(b);
+  });
+  syncArrows();
+  if(!out)return;
   const prevOut=outSel.value;
-  outSel.innerHTML="";
-  const back=document.createElement("option");
-  back.value=""; back.textContent="back the way they came";
-  outSel.appendChild(back);
-  opts.forEach(o=>{const op=document.createElement("option");op.value=o;op.textContent=o;outSel.appendChild(op)});
+  fillOptions(outSel,opts,isNew()?"Same way back":"Back the way they came");
   outSel.value=opts.includes(prevOut)?prevOut:"";
 }
-$("dir").onchange=()=>buildSprites();
+$("dir").onchange=()=>{syncArrows();buildSprites()};
 $("dirOut").onchange=()=>draw();
 
 // ---- sliders ----
+const SLIDERS=["dur","fps","size","dens","vary","hold","infrac","quality","outline"];
 function fmt(id,v){
+  if(isNew()){
+    const sec=x=>x.toFixed(1)+" s", dur=+$("dur").value, word=(a,b,w)=>w[+v<a?0:+v<b?1:2];
+    if(id==="dur")return sec(+v);
+    if(id==="hold"){const w=windows(+v,+$("infrac").value);return sec((w[2]-w[1])*dur)}
+    if(id==="infrac")return sec(v*dur);
+    if(id==="size")return word(140,300,["Small","Medium","Large"]);
+    if(id==="dens")return word(1.8,2.6,["A few","Normal","Lots"]);
+    if(id==="vary")return +v?v+"%":"Off";
+    if(id==="outline")return +v?v+" px":"Off";
+  }
   if(id==="dur")return v+"s";
   if(id==="size")return v+"px";
   if(id==="dens")return v+"×";
@@ -774,46 +1090,88 @@ function fmt(id,v){
   }
   return v;
 }
-["dur","fps","size","dens","vary","hold","infrac","quality","outline"].forEach(id=>{
-  $(id).oninput=()=>{$(id+"V").textContent=fmt(id,$(id).value);
-    buildSprites();updateTpt();updateEstimate()};
+// every label that depends on a control, in one place
+function refreshVals(){
+  SLIDERS.forEach(id=>{$(id+"V").textContent=fmt(id,$(id).value)});
+  $("fpsSel").value=String(curFps());
+  const q=+$("quality").value;
+  $("qualitySel").value=q>30?"34":q>25?"28":"22";
+  $("shapeBtns").querySelectorAll("button").forEach(b=>{const on=b.dataset.v===$("shape").value;
+    b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+  $("sumVideo").textContent=$("shape").selectedOptions[0].textContent+", "+
+    ({"1920x1080":"1080p","2560x1440":"1440p","3840x2160":"4K","1280x720":"720p"})[$("res").value];
+  $("outlineColRow").classList.toggle("hide",isEffect(style)||(isNew()&&!+$("outline").value));
+  $("halfA").style.width=$("halfB").style.left=(+$("infrac").value*100)+"%";
+  const matte=$("fmt").value==="matte";
+  $("tpWrap").classList.toggle("hide",isNew()&&matte);$("copyTpt").classList.toggle("hide",isNew()&&matte);
+  setGenText();
+}
+function genLabel(){
+  if(isNew())return $("shape").value==="both"?"Generate both transitions":"Generate transition";
+  return "Generate "+FMT_LABEL[$("fmt").value];
+}
+function setGenText(){if(!working)$("gen").textContent=genLabel()}
+FPS_STEPS.forEach(n=>$("fpsSel").appendChild(new Option(n,n)));
+SLIDERS.forEach(id=>{
+  $(id).oninput=()=>{refreshVals();updateTpt();updateEstimate();
+    if(["size","dens","vary","outline"].includes(id))buildSprites();else draw()};
 });
-$("res").onchange=()=>{buildSprites();updateEstimate()};
+$("fpsSel").onchange=()=>{$("fps").value=FPS_STEPS.indexOf(+$("fpsSel").value);$("fps").oninput()};
+$("qualitySel").onchange=()=>{$("quality").value=$("qualitySel").value;$("quality").oninput()};
+$("shape").onchange=()=>{refreshVals();buildSprites();updateEstimate()};
+$("shapeBtns").onclick=e=>{const b=e.target.closest("button");if(b){$("shape").value=b.dataset.v;$("shape").onchange()}};
+$("res").onchange=()=>{refreshVals();buildSprites();updateEstimate()};
 $("easing").onchange=()=>draw();
 $("outlineColor").oninput=()=>buildSprites();
 $("shadow").onchange=()=>buildSprites();
-$("fmt").onchange=()=>{$("gen").textContent="Generate "+FMT_LABEL[$("fmt").value];
-  updatePngNote();updateEstimate()};
+$("fmt").onchange=()=>{refreshVals();updatePngNote();updateEstimate()};
+// The preview and the render have to read this box the same way. An empty box
+// or letters count as 0.
+function curSeed(){const n=Number(String($("seed").value).trim());return Number.isFinite(n)?n>>>0:0}
 $("seed").oninput=()=>buildSprites();
+$("seed").onblur=()=>{$("seed").value=curSeed()};
 $("reroll").onclick=()=>{$("seed").value=Math.floor(Math.random()*4294967296);buildSprites()};
 function curFps(){return FPS_STEPS[+$("fps").value]}
 
 // a PNG sequence is just images, so a sound file would be dropped silently
 function updatePngNote(){
   $("pngNote").style.display=($("fmt").value==="png"&&audioFile)?"block":"none";
+  $("matteNote").style.display=$("fmt").value==="matte"?"block":"none";
+}
+// what to do in OBS depends on the format
+function obsNote(){
+  if(!done)return "";
+  if(done.format==="matte")return "In OBS: <b>Scene Transitions → + → Stinger</b> → pick this file → "+
+    "tick <b>Use a Track Matte</b> → pick the <b>side by side</b> layout. "+
+    "No transition point is needed in this mode.";
+  return "In OBS: <b>Scene Transitions → + → Stinger</b> → pick this file → set the "+
+    "<b>transition point</b> shown above.";
 }
 
 // ---- sound ----
 $("soundPick").onclick=()=>$("soundFile").click();
-$("soundFile").onchange=e=>{
-  const f=e.target.files[0]; if(!f)return;
-  const r=new FileReader();
-  r.onload=async ev=>{
-    const dataUrl=ev.target.result;
-    audioFile={name:f.name,dataUrl,hash:await sha256(dataUrl)};
-    $("soundName").textContent=f.name;
-    stopAudio();
-    previewAudio=new Audio(dataUrl);
-    previewAudio.volume=effVolume(0);
-    updatePngNote();
-    if(playing)syncAudio();
-  };
-  r.readAsDataURL(f);
+$("soundFile").onchange=async e=>{
+  const f=e.target.files[0]; $("soundFile").value=""; if(!f)return;
+  const dataUrl=await readFile(f);
+  audioFile={name:f.name,dataUrl,hash:await sha256(dataUrl)};
+  stopAudio();
+  previewAudio=new Audio(dataUrl);
+  previewAudio.volume=effVolume(0);
+  previewAudio.onerror=()=>toast("Couldn't play "+f.name+" here. It may still work in the file.",3500);
+  syncFiles();
+  if(playing)syncAudio();
 };
-$("soundClear").onclick=()=>{
-  stopAudio();previewAudio=null;audioFile=null;
-  $("soundFile").value="";$("soundName").textContent="none";updatePngNote();
-};
+$("soundClear").onclick=()=>{stopAudio();previewAudio=null;audioFile=null;syncFiles()};
+// show which logo and sound are on
+function syncFiles(){
+  $("soundName").textContent=audioFile?audioFile.name:"none";
+  $("logoName").textContent=logo?logo.name:"none";
+  $("sumSound").textContent=audioFile?audioFile.name:"Optional";
+  $("sumLogo").textContent=logo?logo.name:"Optional";
+  $("accLogo").classList.toggle("nologo",!logo); $("accSound").classList.toggle("nosound",!audioFile);
+  $("logoOpts").style.display=logo?"block":"none";
+  updatePngNote(); draw();
+}
 function effVolume(t){
   let v=(+$("vol").value)/100;
   if($("fadeOut").checked&&t>0.75) v*=Math.max(0,1-(t-0.75)/0.25);
@@ -847,39 +1205,26 @@ $("fadeOut").onchange=()=>{if(previewAudio)previewAudio.volume=effVolume(tNorm)}
 
 // ---- logo ----
 LOGO_ANIMS.forEach(a=>{
-  const o=document.createElement("option");o.value=a;o.textContent=a;$("logoIn").appendChild(o);
-  const o2=document.createElement("option");o2.value=a;o2.textContent=a;$("logoOut").appendChild(o2);
+  const nm=a[0].toUpperCase()+a.slice(1);
+  $("logoIn").appendChild(new Option(nm,a)); $("logoOut").appendChild(new Option(nm,a));
 });
-$("logoOut").insertBefore(new Option("mirror entry",""),$("logoOut").firstChild);
+$("logoOut").insertBefore(new Option("Same way",""),$("logoOut").firstChild);
 $("logoOut").value="";
 const ag=$("anchorGrid");
 LOGO_ANCHORS.forEach(a=>{
-  const b=document.createElement("button");b.dataset.a=a;b.title=a;
+  const b=document.createElement("button");b.dataset.a=a;
+  b.title=({t:"Top",m:"Middle",b:"Bottom"})[a[0]]+" "+({l:"left",c:"centre",r:"right"})[a[1]];b.setAttribute("aria-label",b.title);
   if(a===logoAnchor)b.classList.add("on");
   b.onclick=()=>{logoAnchor=a;[...ag.children].forEach(c=>c.classList.toggle("on",c.dataset.a===a))};
   ag.appendChild(b);
 });
 $("logoPick").onclick=()=>$("logoFile").click();
-$("logoFile").onchange=e=>{
-  const f=e.target.files[0]; if(!f)return;
-  const r=new FileReader();
-  r.onload=async ev=>{
-    const dataUrl=ev.target.result;
-    const anim=await decodeFrames(dataUrl,f.type);
-    const f0=anim.frames[0];
-    logo={name:f.name,dataUrl,hash:await sha256(dataUrl),
-          frames:anim.frames,durations:anim.durations,total:anim.total,
-          nw:f0.width||f0.naturalWidth||1, nh:f0.height||f0.naturalHeight||1};
-    $("logoName").textContent=f.name;
-    $("logoOpts").style.display="block";
-    checkLogoHold(true);
-  };
-  r.readAsDataURL(f);
+$("logoFile").onchange=async e=>{
+  const f=e.target.files[0]; $("logoFile").value=""; if(!f)return;
+  try{logo=await openImage(f)}catch(err){toast("Couldn't open "+f.name,3000);return}
+  syncFiles(); checkLogoHold(true);
 };
-$("logoClear").onclick=()=>{
-  logo=null;$("logoFile").value="";$("logoName").textContent="none";
-  $("logoOpts").style.display="none";$("logoHint").style.display="none";
-};
+$("logoClear").onclick=()=>{logo=null;syncFiles();$("logoHint").style.display="none"};
 ["logoSize","logoDx","logoDy"].forEach(id=>{
   $(id).oninput=()=>{$(id+"V").textContent=$(id).value+"%"};
 });
@@ -891,13 +1236,13 @@ function checkLogoHold(autofix){
   if(h<LOGO_MIN_HOLD){
     if(autofix){
       $("hold").value=LOGO_MIN_HOLD;
-      $("holdV").textContent=fmt("hold",$("hold").value);
-      $("logoHint").textContent="Hold raised to "+LOGO_MIN_HOLD+" so the logo has room to animate.";
+      refreshVals();
+      $("logoHint").textContent="The screen now stays covered a little longer, so the logo has time to show.";
       $("logoHint").style.display="block";
-      updateTpt();
+      updateTpt();noteChange();
       return;
     }
-    $("logoHint").textContent="Hold is low — the logo will only flash briefly.";
+    $("logoHint").textContent="Hold is low, so the logo will only flash by. Raise it to see more of the logo.";
     $("logoHint").style.display="block";
   }else $("logoHint").style.display="none";
 }
@@ -916,23 +1261,36 @@ function Rng(seed){
 }
 
 // ---- sprite model (mirrors engine.make_sprite_layout exactly) ----
-let sprites=[], viewScale=1, renderW=1920, renderH=1080;
+const MIN_DENSITY=1.5;
+// long, thin images sit closer together so they leave no holes (mirrors engine)
+function shapeFactor(ratio){
+  if(ratio>=0.8)return 1;
+  const x=Math.max(0.12,ratio)/0.8;
+  return Math.sqrt(x)*Math.sqrt(Math.sqrt(x));
+}
+function activeViews(){const sh=$("shape").value;return sh==="v"?[VIEW_V]:sh==="both"?[VIEW_H,VIEW_V]:[VIEW_H]}
 function buildSprites(){
-  sprites=[];
-  const parts=$("res").value.split("x").map(Number);
-  renderW=parts[0]; renderH=parts[1];
-  viewScale=CW/renderW;
-  if(!emotes.length||isEffect(style)){draw();return}
-  refreshEffects();
+  const [w,h]=$("res").value.split("x").map(Number), on=activeViews();
+  VIEW_H.W=w;VIEW_H.H=h;VIEW_V.W=h;VIEW_V.H=w;
+  VIEW_H.cv.style.display=on.includes(VIEW_H)?"block":"none";
+  VIEW_V.cv.style.display=on.includes(VIEW_V)?"block":"none";
+  if(emotes.length&&!isEffect(style))refreshEffects();
+  for(const v of on)v.sprites=layoutFor(v.W,v.H);
+  fit(); draw();
+}
+function layoutFor(renderW,renderH){
+  const out=[];
+  if(!emotes.length||isEffect(style))return out;
   const epx=+$("size").value;
   const dens=+$("dens").value;
   const variety=Math.max(0,Math.min(0.6,(+$("vary").value)/100));
   // the layout is built in RENDER pixels and scaled down only when drawing,
   // otherwise the preview and the render would tile differently
-  let layoutDens=(style==="downpour")?dens*1.5:dens;
+  let layoutDens=Math.max(MIN_DENSITY,(style==="downpour")?dens*1.5:dens);
   // shrunken images open holes at the peak, so pack tighter (mirrors engine)
   if(variety>0)layoutDens*=1+variety*2.5;
-  const cell=Math.max(8,epx*0.62/Math.max(1,Math.sqrt(layoutDens)));
+  const thin=shapeFactor(Math.min(...emotes.map(e=>Math.min(e.nw,e.nh)/Math.max(e.nw,e.nh))));
+  const cell=Math.max(8,epx*0.62/Math.max(1,Math.sqrt(layoutDens))*thin);
   const cols=Math.ceil(renderW/cell)+1, rows=Math.ceil(renderH/cell)+1;
   // weighted picking: an image set to 3× sits in the pool three times. With
   // every weight at 1 the pool is 0..n-1, so old seeds lay out unchanged.
@@ -941,7 +1299,7 @@ function buildSprites(){
     const wt=Math.max(1,Math.min(9,(e.weight|0)||1));
     for(let k=0;k<wt;k++)pool.push(i);
   });
-  const r=Rng($("seed").value||0);
+  const r=Rng(curSeed());
   for(let yy=0;yy<rows;yy++)for(let xx=0;xx<cols;xx++){
     const idx=pool[r.index(pool.length)];
     const s={
@@ -956,9 +1314,10 @@ function buildSprites(){
     // drawn last, and only when variety is on, so a seed with variety off
     // lays out exactly as it did before this option existed
     s.sscale=variety>0 ? 1+variety*(r.next()-0.5)*2 : 1;
-    sprites.push(s);
+    out.push(s);
   }
-  r.shuffle(sprites);
+  r.shuffle(out);
+  return out;
 }
 
 // ---- timing + easing (mirrors engine.py) ----
@@ -1752,8 +2111,6 @@ function fxFrame(effect,W,H,rows,t,sec,k,entering,seed,hue,sat,tint,inFrac,opts)
 
 // The effect is worked out on a small grid, then scaled onto the preview.
 // A paused preview keeps the last frame instead of working it out again.
-const fxCanvas=document.createElement("canvas");
-let fxKeyLast="";
 // colours picked for each effect that has pickers, kept per effect so
 // switching between them doesn't lose what you chose
 const fxColours={};
@@ -1762,18 +2119,22 @@ function hasPickers(e){return !!FX_DEFAULT_COLOURS[e]}
 // effects with their own pickers don't use hue and saturation, so those go
 // out as "no change"
 function fxColour(){
-  if(hasPickers(style))return {hue:0, sat:1, tint:$("fxTint").value};
+  if(hasPickers(fxName()))return {hue:0, sat:1, tint:$("fxTint").value};
   return {hue:+$("fxHue").value, sat:(+$("fxSat").value)/100, tint:$("fxTint").value};
 }
 function fxOpts(){
-  return {colours:hasPickers(style)?fxColours[style].slice():null,
+  const e=fxName();
+  const direction=isEffect(style)?(EFFECT_DIRS[style]?$("dir").value:null)
+                                 :(EFFECT_DIRS[e]?$("fxDir").value:null);
+  return {colours:hasPickers(e)?fxColours[e].slice():null,
           gradient:$("fxGrad").checked,
-          direction:EFFECT_DIRS[style]?$("dir").value:null,
+          direction,
           drops:+$("fxDrops").value};
 }
 function renderColourRows(){
   const box=$("fxColourRows");
   box.textContent="";
+  const style=fxName();
   if(!hasPickers(style))return;
   const names=FX_COLOUR_NAMES[style];
   // blinds with the gradient off only uses the first colour
@@ -1797,22 +2158,29 @@ function randomColour(){
   return "#"+[f(0),f(8),f(4)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function drawEffect(){
+  const style=fxName();
   const hold=+$("hold").value, w=windows(hold,+$("infrac").value);
   const inFrac=w[0], dur=+$("dur").value;
   const ease=EASE[$("easing").value]||easeIO;
   const k=clamp01(ease(coverage(tNorm,hold,+$("infrac").value)));
-  const c=fxColour(), seed=$("seed").value||0;
-  const opts=fxOpts();
+  const c=fxColour(), seed=curSeed();
+  const opts=fxOpts(), fxCanvas=cur.fxCanvas;
+  // while playing, a slow effect drops to a coarser grid until it keeps up.
+  // Static is left alone, its grain is the same size as the grid.
+  const full=FX_PREVIEW_ROWS[style];
+  const rows=playing&&style!=="static"?Math.min(full,cur.rows[style]||full):full;
   const key=[style,tNorm,hold,inFrac,dur,$("easing").value,seed,c.hue,c.sat,c.tint,
-             renderW,renderH,JSON.stringify(opts)].join("|");
-  if(key!==fxKeyLast){
-    const img=fxFrame(style,renderW,renderH,FX_PREVIEW_ROWS[style],tNorm,tNorm*dur,k,
+             renderW,renderH,rows,JSON.stringify(opts)].join("|");
+  if(key!==cur.fxKey){
+    const t0=performance.now();
+    const img=fxFrame(style,renderW,renderH,rows,tNorm,tNorm*dur,k,
                       tNorm<=inFrac,seed,c.hue,c.sat,c.tint,inFrac,opts);
     if(fxCanvas.width!==img.width||fxCanvas.height!==img.height){
       fxCanvas.width=img.width; fxCanvas.height=img.height;
     }
     fxCanvas.getContext("2d").putImageData(img,0,0);
-    fxKeyLast=key;
+    cur.fxKey=key;
+    if(playing&&performance.now()-t0>11&&rows>90)cur.rows[style]=Math.max(90,Math.round(rows*0.85));
   }
   ctx.save();
   ctx.imageSmoothingEnabled=FX_SMOOTH[style];
@@ -1880,7 +2248,7 @@ function drawLogo(t){
   const anim=(ph[0]==="out") ? ($("logoOut").value||$("logoIn").value) : $("logoIn").value;
   const fps=curFps(), n=Math.max(2,Math.round(fps*(+$("dur").value)));
   const idx=Math.round(t*(n-1));
-  const jit=Rng((((+$("seed").value)||0)+idx*7919)%4294967296).next();
+  const jit=Rng((curSeed()+idx*7919)%4294967296).next();
   const tr=logoTransform(anim,ph[1],jit);
   if(tr.alpha<=0.01||tr.sx<=0.01||tr.sy<=0.01)return;
   const im=emoteFrame(logo,t*(+$("dur").value)*1000,0);
@@ -1897,25 +2265,80 @@ function drawLogo(t){
   ctx.save();
   ctx.globalAlpha=tr.alpha;
   ctx.translate(ax*viewScale,ay*viewScale);
-  ctx.rotate(tr.rot*Math.PI/180);
+  ctx.rotate(-tr.rot*Math.PI/180);
   ctx.drawImage(im,-dw/2,-dh/2,dw,dh);
   ctx.restore();
 }
 
-function draw(){
+// ask for a redraw. The picture is only drawn again when something changed.
+function draw(){dirty=true}
+function paint(){
+  for(const v of activeViews()){
+    cur=v; ctx=v.ctx; CW=v.cv.width; CH=v.cv.height;
+    renderW=v.W; renderH=v.H; viewScale=CW/renderW; sprites=v.sprites;
+    drawView();
+  }
+}
+// size the canvases to the space there is
+function fit(){
+  const box=$("preview"), sh=$("shape").value;
+  const fitted=isNew()||sh!=="h";
+  box.classList.toggle("fitted",fitted);
+  if(!fitted){VIEW_H.cv.style.width="";VIEW_H.cv.style.height="";return}
+  const gap=16, W=box.clientWidth-2, H=isNew()?box.clientHeight-2:Math.max(220,window.innerHeight*0.45);
+  const ratio=sh==="h"?16/9:sh==="v"?9/16:16/9+9/16;
+  const h=Math.max(60,Math.min(H,(W-(sh==="both"?gap:0))/ratio));
+  for(const [v,r] of [[VIEW_H,16/9],[VIEW_V,9/16]]){v.cv.style.height=Math.floor(h)+"px";v.cv.style.width=Math.floor(h*r)+"px"}
+}
+new ResizeObserver(fit).observe($("preview"));
+window.addEventListener("resize",fit);
+// Two simple made up scenes for the new layout, so it is clear what is being
+// switched. They are only in the preview, never in the file.
+function drawSceneBehind(second){
+  const g=ctx,W=CW,H=CH,m=Math.min(W,H);
+  if(!second){
+    g.fillStyle="#2f4a86";g.fillRect(0,0,W,H);g.fillStyle="#3a5899";
+    g.beginPath();g.arc(W*0.14,H*0.12,m*0.34,0,7);g.fill();g.beginPath();g.arc(W*0.9,H*0.95,m*0.42,0,7);g.fill();
+    g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";
+    g.font="800 "+Math.round(H>W?W/8:H/7.5)+"px 'Segoe UI',system-ui,sans-serif";
+    g.fillText("Starting soon",W/2,H*0.48);
+    g.fillStyle="#ffffff55";g.fillRect(W*0.32,H*0.62,W*0.36,H*0.018);
+    g.fillStyle="#fff";g.fillRect(W*0.32,H*0.62,W*0.24,H*0.018);
+    return;
+  }
+  g.fillStyle="#7fd0c4";g.fillRect(0,0,W,H);
+  g.fillStyle="#fff3c9";g.beginPath();g.arc(W*0.74,H*0.24,m*0.1,0,7);g.fill();
+  const hill=(c,y,a,b)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);g.lineTo(0,H*y);
+    g.bezierCurveTo(W*0.25,H*(y-a),W*0.45,H*(y+b),W*0.65,H*(y-a*0.4));
+    g.bezierCurveTo(W*0.8,H*(y-a),W*0.92,H*y,W,H*(y-b));g.lineTo(W,H);g.fill()};
+  hill("#4fa88f",0.62,0.18,0.1);hill("#2f7d66",0.76,0.1,0.08);hill("#1f5a49",0.9,0.06,0.03);
+  const w=m*0.34,h=w*0.75,x=W*0.035,y=H-h-W*0.035;
+  g.fillStyle="#fff";g.fillRect(x-m*0.008,y-m*0.008,w+m*0.016,h+m*0.016);
+  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+  g.fillStyle="#6a4fa3";g.fillRect(x,y,w,h);
+  g.fillStyle="#f3c9a5";g.beginPath();g.arc(x+w/2,y+h*0.45,h*0.23,0,7);g.fill();
+  g.fillStyle="#2a2340";g.beginPath();g.ellipse(x+w/2,y+h*1.08,h*0.42,h*0.38,0,0,7);g.fill();
+  g.restore();
+}
+function drawView(){
   ctx.clearRect(0,0,CW,CH);
+  if(isNew())drawSceneBehind(tNorm>=+$("infrac").value);
   if(isEffect(style)){
     $("badge").textContent=tNorm<+$("infrac").value?"Scene A":"Scene B";
     $("badge").style.color=tNorm<+$("infrac").value?"#54e08a":"#5cc8ff";
     drawEffect();drawLogo(tNorm);return;
   }
-  if(!emotes.length){ctx.fillStyle="#8b95a8";ctx.font="13px sans-serif";ctx.textAlign="center";
-    ctx.fillText("Add images to preview the transition",CW/2,CH/2);return;}
+  if(fxLayer)drawEffect();
+  if(!emotes.length){
+    if(!isNew()){ctx.fillStyle="#8b95a8";ctx.font=Math.round(CW/48)+"px sans-serif";ctx.textAlign="center";
+      ctx.fillText("Add images to preview the transition",CW/2,CH/2)}
+    return;}
   const hold=+$("hold").value, inFrac=+$("infrac").value;
   const cov=coverage(tNorm,hold,inFrac);
   const downStart=windows(hold,inFrac)[2];
   const ease=EASE[$("easing").value]||easeIO;
-  let dir=DIR_OPTS[style]?$("dir").value:null;
+  // rows and columns have no control, so use what the render falls back to
+  let dir=DIR_OPTS[style]?$("dir").value:style==="rows"?"right":"down";
   // past the peak the four travelling styles can head off somewhere else. The
   // far point sits opposite the way the user wants them to go, so they travel
   // toward it. Coverage is 1 at the switch, so it never shows on screen.
@@ -1933,23 +2356,23 @@ function draw(){
     const px=x*viewScale, py=y*viewScale;
     const reach=Math.hypot(dw,dh)*0.5;
     if(px+reach<0||py+reach<0||px-reach>CW||py-reach>CH)return;
-    ctx.save();ctx.globalAlpha=a;ctx.translate(px,py);ctx.rotate(rot);
+    ctx.save();ctx.globalAlpha=a;ctx.translate(px,py);ctx.rotate(-rot);   // the render turns the other way to a canvas
+    
     ctx.drawImage(im,-dw/2,-dh/2,dw,dh);ctx.restore();
   }
 
   // ---- downpour: continuous fall, fully tiled at the transition point ----
   if(style==="downpour"){
-    const up=dir==="up";
+    // a full screen plus room for the image each way (mirrors engine)
+    const up=dir==="up", trip=H+2.4*(+$("size").value);
     for(const s of sprites){
       const im=emoteFrame(s.em,tMs,s.phase), dims=s.em.dims;
-      const ih=dims.h*s.sscale;
-      const vy=(H+2*ih)*1.25;
-      const y=s.hy+(tNorm-inFrac)*(up?-vy:vy);
+      const part=tNorm<inFrac?(tNorm-inFrac)/inFrac:(tNorm-inFrac)/(1-inFrac);
+      const y=s.hy+part*(up?-trip:trip);
       const wob=s.seed*6.28;
       const x=s.hx+(Math.sin(tNorm*5+wob)-Math.sin(inFrac*5+wob))*10;
       const rot=(s.rot+s.spin*tNorm*2)*Math.PI/180;
-      let a=1;if(y<-ih*0.5||y>H+ih*0.5)a=0;
-      blit(im,dims,x,y,rot,a,s.sscale);
+      blit(im,dims,x,y,rot,1,s.sscale);
     }
     drawLogo(tNorm);
     return;
@@ -2060,22 +2483,34 @@ function draw(){
   }
   drawLogo(tNorm);
 }
+let rest=0;       // the new layout waits a moment on each scene before looping
 function loop(ts){
   if(playing){
-    const dur=+$("dur").value*1000;const dt=ts-lastTs;lastTs=ts;tNorm+=dt/dur;
-    if(tNorm>1){tNorm=0;restartAudio();}
+    const dt=Math.min(250,ts-lastTs), dur=+$("dur").value*1000;
+    if(rest>0){
+      rest-=dt;
+      if(rest<=350&&tNorm>=1){tNorm=0;dirty=true}
+      if(rest<=0)restartAudio();
+    }else{
+      tNorm+=dt/dur; dirty=true;
+      if(tNorm>1){
+        if(isNew()){tNorm=1;rest=950}else{tNorm=0;restartAudio()}
+      }
+    }
     $("scrub").value=tNorm*100;
     if(previewAudio&&!previewAudio.paused)previewAudio.volume=effVolume(tNorm);
   }
-  else lastTs=ts;
-  draw();requestAnimationFrame(loop);
+  lastTs=ts;
+  if(dirty){dirty=false;paint()}
+  requestAnimationFrame(loop);
 }
-$("play").onclick=()=>{
-  playing=!playing;$("play").textContent=playing?"❚❚":"▶";
-  lastTs=performance.now();syncAudio();
-};
+function setPlaying(on){
+  playing=on;$("play").textContent=on?"❚❚":"▶";$("play").setAttribute("aria-label",on?"Pause":"Play");
+  lastTs=performance.now();rest=0;draw();
+}
+$("play").onclick=()=>{setPlaying(!playing);syncAudio()};
 $("scrub").oninput=()=>{
-  playing=false;$("play").textContent="▶";tNorm=+$("scrub").value/100;stopAudio();
+  setPlaying(false);tNorm=+$("scrub").value/100;stopAudio();
 };
 function updateTpt(){
   // identical arithmetic to engine.build
@@ -2085,19 +2520,15 @@ function updateTpt(){
   lastTptMs=Math.round(n*inFrac/fps*1000);
   $("tpt").textContent=lastTptMs+" ms";
 }
-// rough size guess so a 4K 5-second render doesn't come as a surprise
+// How much work the render is. The real file size is shown once it is done: it
+// depends far too much on the picture to guess it here.
 function updateEstimate(){
-  const fps=curFps(), dur=+$("dur").value;
-  const n=Math.max(2,Math.round(fps*dur));
-  const p=$("res").value.split("x").map(Number);
-  const q=+$("quality").value;
-  // rough VP9 guess, tuned against real 1080p and 720p renders
-  const mb=n*p[0]*p[1]*0.000000035*(46-q)/18;
-  const el=$("estimate");
-  const size=mb<10?mb.toFixed(1):String(Math.round(mb));
-  el.textContent=n+" frames at "+p[0]+"×"+p[1]+" — about "+size+" MB";
-  if(n>400){el.style.color="var(--bad)";el.textContent+=" — long render"}
-  else el.style.color="";
+  const n=Math.max(2,Math.round(curFps()*(+$("dur").value)));
+  const p=$("res").value.split("x").map(Number), sh=$("shape").value;
+  if(sh==="v")p.reverse();
+  const f=$("fmt").value;
+  $("estimate").textContent=n+" frames at "+p[0]+"×"+p[1]+(sh==="both"?", twice":"")+
+    (f==="mov"?". MOV files are big, often 100 MB or more.":"");
 }
 // ---- clipboard ----
 async function copyText(txt,btn){
@@ -2116,11 +2547,12 @@ async function copyText(txt,btn){
   setTimeout(()=>{btn.textContent=old},900);
 }
 $("copyTpt").onclick=()=>copyText(String(lastTptMs),$("copyTpt"));
-$("copyTpt2").onclick=()=>copyText(String(lastTptMs),$("copyTpt2"));
+// the number for the finished file, not for wherever the sliders are now
+$("copyTpt2").onclick=()=>{if(done)copyText(String(done.transition_ms),$("copyTpt2"))};
 $("openFolder").onclick=async ()=>{
   if(!lastFolder)return;
   const r=await window.pywebview.api.open_folder(lastFolder);
-  if(!r||!r.ok)flashErr("Couldn't open the folder: "+((r&&r.error)||"unknown"));
+  if(!r||!r.ok)showErr("Couldn't open the folder",(r&&r.error)||"");
 };
 
 // ---- presets ----
@@ -2131,14 +2563,16 @@ function currentSettings(){
     easing:$("easing").value, direction:DIR_OPTS[style]?$("dir").value:null,
     directionOut:DIR_OUT_STYLES.includes(style)?($("dirOut").value||null):null,
     outline:+$("outline").value, outlineColor:$("outlineColor").value,
-    shadow:$("shadow").checked, fmt:$("fmt").value, seed:$("seed").value,
+    shape:$("shape").value, shadow:$("shadow").checked, fmt:$("fmt").value, seed:curSeed(),
     volume:+$("vol").value, fadeOut:$("fadeOut").checked,
     logoSize:+$("logoSize").value, logoAnchor:logoAnchor,
     logoDx:+$("logoDx").value, logoDy:+$("logoDy").value,
     logoIn:$("logoIn").value, logoOut:$("logoOut").value,
     fxHue:+$("fxHue").value, fxSat:+$("fxSat").value, fxTint:$("fxTint").value,
     fxColours:JSON.parse(JSON.stringify(fxColours)), fxGradient:$("fxGrad").checked,
-    fxDrops:+$("fxDrops").value};
+    fxDrops:+$("fxDrops").value, sizeVariety:+$("vary").value,
+    fxLayer:isEffect(style)?null:(fxLayer||null),
+    fxDir:(!isEffect(style)&&fxLayer&&EFFECT_DIRS[fxLayer])?$("fxDir").value:null};
 }
 function applySettings(s){
   if(!s)return;
@@ -2150,7 +2584,11 @@ function applySettings(s){
   set("res",s.res);set("quality",s.quality);set("infrac",s.inFrac);set("easing",s.easing);
   set("outline",s.outline);set("outlineColor",s.outlineColor);set("fmt",s.fmt);
   set("logoSize",s.logoSize);set("logoDx",s.logoDx);set("logoDy",s.logoDy);
-  set("logoIn",s.logoIn);
+  set("logoIn",s.logoIn);set("shape",s.shape);
+  $("vary").value=s.sizeVariety||0;
+  // older presets have no effect behind the images
+  fxLayer=(s.fxLayer&&isEffect(s.fxLayer))?s.fxLayer:"";
+  $("fxLayer").value=fxLayer;syncStars();
   if(s.logoOut!==undefined&&s.logoOut!==null)$("logoOut").value=s.logoOut;
   if(s.logoAnchor&&LOGO_ANCHORS.includes(s.logoAnchor)){
     logoAnchor=s.logoAnchor;
@@ -2177,69 +2615,85 @@ function applySettings(s){
   $("fxDrops").value=DROP_GRIDS[+s.fxDrops]?String(+s.fxDrops):"12";
   $("fxHueV").textContent=$("fxHue").value+"°";$("fxSatV").textContent=$("fxSat").value+"%";
   syncDirection();syncStyleUi();
+  if(s.fxDir&&fxLayer&&EFFECT_DIRS[fxLayer]&&EFFECT_DIRS[fxLayer].includes(s.fxDir))
+    $("fxDir").value=s.fxDir;
   if(s.direction&&DIR_OPTS[style]&&DIR_OPTS[style].includes(s.direction))$("dir").value=s.direction;
   $("dirOut").value=(s.directionOut&&DIR_OUT_STYLES.includes(style)
                      &&DIR_OPTS[style].includes(s.directionOut))?s.directionOut:"";
-  ["dur","fps","size","dens","vary","hold","infrac","quality","outline"].forEach(id=>{
-    $(id+"V").textContent=fmt(id,$(id).value)});
-  $("gen").textContent="Generate "+FMT_LABEL[$("fmt").value];
+  syncArrows(); refreshVals();
   updatePngNote();
   buildSprites();updateTpt();updateEstimate();
   // the hold may have moved, so the logo hint has to be re-checked
   checkLogoHold(false);
 }
-async function loadPresets(sel){
+function showPresets(sel){
+  const d=$("preset"), box=$("presetList");
+  d.textContent="";d.appendChild(new Option("None",""));
+  box.textContent="";
+  presets.forEach(p=>{
+    d.appendChild(new Option(p.builtin?p.name+" (built in)":p.name,p.name));
+    const w=document.createElement("div"), b=document.createElement("button");
+    b.className="pick"; b.textContent=p.name; b.title=p.name;
+    b.onclick=()=>{applySettings(p.settings);toast(p.name)};
+    w.appendChild(b);
+    if(!p.builtin){
+      w.className="hasdel";
+      const x=document.createElement("button");x.className="pick del";x.textContent="×";
+      x.title="Delete "+p.name;x.setAttribute("aria-label",x.title);
+      x.onclick=()=>deletePreset(p.name);
+      w.appendChild(x);
+    }
+    box.appendChild(w);
+  });
+  if(sel)d.value=sel;
+}
+async function loadPresets(){
   try{
     const r=await window.pywebview.api.list_presets();
-    if(!r.ok)return;
-    presets=r.presets;
-    const d=$("preset");
-    d.innerHTML='<option value="">— none —</option>';
-    presets.forEach(p=>{
-      const o=document.createElement("option");
-      o.value=p.name;o.textContent=p.builtin?p.name+" (built-in)":p.name;
-      d.appendChild(o);
-    });
-    if(sel)d.value=sel;
+    if(r.ok){presets=r.presets;showPresets()}
   }catch(e){}
+}
+async function savePreset(name){
+  const r=await window.pywebview.api.save_preset(name,currentSettings());
+  if(r.ok){presets=r.presets;showPresets(name.trim());toast("Saved "+name.trim())}
+  else showErr("Couldn't save the preset",r.error);
+  return r.ok;
+}
+async function deletePreset(name){
+  if(!confirm("Delete the preset "+name+"?"))return;
+  const r=await window.pywebview.api.delete_preset(name);
+  if(r.ok){presets=r.presets;showPresets()}
+  else showErr("Couldn't delete the preset",r.error);
 }
 $("preset").onchange=()=>{
   const p=presets.find(x=>x.name===$("preset").value);
   if(p)applySettings(p.settings);
 };
-$("presetSave").onclick=async ()=>{
-  const name=prompt("Preset name:");
-  if(!name)return;
-  const r=await window.pywebview.api.save_preset(name,currentSettings());
-  if(r.ok){presets=r.presets;await loadPresets(name);}
-  else flashErr(r.error||"Couldn't save preset");
+$("presetSave").onclick=()=>{const name=prompt("Preset name:");if(name)savePreset(name)};
+$("presetSave2").onclick=async ()=>{
+  const name=$("presetName").value.trim();
+  if(!name){$("presetName").focus();toast("Type a name first");return}
+  if(await savePreset(name))$("presetName").value="";
 };
-$("presetDel").onclick=async ()=>{
-  const name=$("preset").value;
-  if(!name)return;
-  const r=await window.pywebview.api.delete_preset(name);
-  if(r.ok){presets=r.presets;await loadPresets("");}
-  else flashErr(r.error||"Couldn't delete preset");
+$("presetName").onkeydown=e=>{if(e.key==="Enter")$("presetSave2").click()};
+$("presetDel").onclick=()=>{
+  const p=presets.find(x=>x.name===$("preset").value);
+  if(!p)return;
+  if(p.builtin){toast("Built in presets can't be deleted");return}
+  deletePreset(p.name);
 };
 
 // ---- progress (called from Python via evaluate_js) ----
-window.__stingerProgress=(stage,pct)=>{
-  const fill=$("progFill"), label=$("progLabel");
-  if(stage==="render"){
-    // reserve the last 10% of the bar for encoding
-    const shown=Math.round(pct*0.9);
-    fill.style.width=shown+"%";
-    label.textContent=`Rendering frames… ${pct}%`;
-  }else if(stage==="encode"){
-    fill.style.width=(90+Math.round(pct*0.1))+"%";
-    label.textContent= pct>=100 ? "Finishing up…" : "Encoding…";
-  }
+window.__stingerProgress=(stage,pct,file,files)=>{
+  // leave the last 10% of the bar for the end of the encode
+  const part=stage==="render"?pct*0.9:90+pct*0.1, n=files||1, i=(file||1)-1;
+  $("progFill").style.width=Math.round((i*100+part)/n)+"%";
+  $("progLabel").textContent=(n>1?`File ${i+1} of ${n}. `:"")+
+    (stage==="render"?`Drawing frames, ${pct}%`:pct>=100?"Finishing up":"Finishing the video");
 };
 window.__stingerBatch=(idx,total,styleName,stage,pct)=>{
-  const overall=Math.round(((idx-1)+pct/100)/total*100);
-  $("progFill").style.width=overall+"%";
-  $("progLabel").textContent=
-    `Style ${idx}/${total} (${styleName}) — ${stage==="encode"?"encoding":"rendering"} ${pct}%`;
+  $("progFill").style.width=Math.round(((idx-1)+pct/100)/total*100)+"%";
+  $("progLabel").textContent=`File ${idx} of ${total}, ${fxLabel(styleName)}. ${stage==="encode"?"Finishing":pct+"%"}`;
 };
 
 // ---- payload ----
@@ -2283,103 +2737,161 @@ function basePayload(){
     direction:s.direction, directionOut:s.directionOut,
     quality:s.quality, outline:s.outline,
     outlineColor:s.outlineColor, shadow:s.shadow, fmt:s.fmt,
-    seed:s.seed===""?null:+s.seed,
+    seed:s.seed, shape:s.shape,
+    fxLayer:s.fxLayer, fxDirection:s.fxDir,
     ...(()=>{const c=fxColour(), o=fxOpts();
       return {hue:c.hue, saturation:c.sat*100, tint:c.tint,
               colours:o.colours, gradient:o.gradient, drops:o.drops}})(),
   };
 }
 // one retry, in case the backend lost its copy of an asset
-async function callWithAssets(fn){
+async function callWithAssets(fn,extra){
+  const load=()=>Object.assign(basePayload(),extra||{});
   await syncAssets(false);
-  let r=await fn(basePayload());
+  let r=await fn(load());
   if(r&&!r.ok&&r.missing&&r.missing.length){
     await syncAssets(true);
-    r=await fn(basePayload());
+    r=await fn(load());
   }
   return r;
 }
+let working=false;
 function startWork(btn,label){
-  btn.disabled=true;btn.classList.add("working");
-  btn.innerHTML=`<span class="spin"></span>${label}`;
+  working=true; document.body.classList.add("working");
+  if(!isNew()){btn.classList.add("working");btn.innerHTML=`<span class="spin"></span>${label}`}
   $("gen").disabled=true;$("genAll").disabled=true;
-  $("result").classList.remove("show","err");
+  hideErr(); $("result").classList.remove("show"); $("obsNote").style.display="none";
   $("progFill").style.width="0%";
-  $("progLabel").textContent="Preparing…";
+  $("progLabel").textContent="Getting ready";
+  $("cancelBtn").disabled=false;
   $("progress").classList.add("show");
 }
 function endWork(){
-  const g=$("gen");
-  g.disabled=false;g.classList.remove("working");
-  g.textContent="Generate "+FMT_LABEL[$("fmt").value];
-  $("genAll").disabled=false;$("genAll").textContent="Render all styles";
+  working=false; document.body.classList.remove("working");
+  $("gen").disabled=false;$("gen").classList.remove("working");
+  $("genAll").disabled=false;$("genAll").classList.remove("working");
+  $("genAll").textContent=isNew()?"Generate every style":"Render all styles";
+  $("progress").classList.remove("show");
+  setGenText(); showResult();
+}
+$("cancelBtn").onclick=()=>{
+  $("cancelBtn").disabled=true;$("progLabel").textContent="Stopping";
+  try{window.pywebview.api.cancel()}catch(e){}
+};
+
+// ---- the finished render ----
+// Kept apart from the controls, so moving a slider or a failed save never
+// changes or loses it.
+let done=null;
+const size=b=>b>=1048576?(b/1048576).toFixed(b<10485760?1:0)+" MB":Math.max(1,Math.round(b/1024))+" KB";
+function showResult(){
+  const box=$("result");
+  box.classList.toggle("show",!!done&&!working);
+  $("obsNote").style.display=done&&!working?"block":"none";
+  if(!done)return;
+  const r=done, all=r.kind==="all", matte=r.format==="matte", video=r.format==="webm"||matte;
+  const two=!all&&r.files>1;
+  $("saveBtn").textContent=all?"Save all…":two?"Save both files…":"Save file…";
+  $("saveBtn2").textContent=r.saved?"Open the folder":all?"Save all files":two?"Save both files":"Save file";
+  $("copyTpt2").classList.toggle("hide",all||matte);
+  $("openFolder").classList.toggle("hide",!r.saved);
+  $("obsNote").innerHTML=video?obsNote():"";
+  const lines=[], steps=[];
+  const point=all?(r.files[0]||{}).transition_ms:r.transition_ms;
+  if(isNew()){
+    $("resTitle").textContent=r.saved?(video?"Saved. Now add it to OBS:":"Saved."):
+      (all?r.count+" files are ready.":two?"Both are ready.":"Your transition is ready.")+(video?" Save "+(all||two?"them":"it")+", then:":"");
+    lines.push(r.saved?"Saved to <b>"+esc(r.saved)+"</b>":all?"":size(r.bytes));
+    if(video){
+      const up=r.shape==="v";
+      steps.push(up?"In OBS, find Vertical Scene Transitions. It comes with the Aitum Vertical plugin. Click + and choose Stinger."
+                   :"In OBS, find Scene Transitions. Click + and choose Stinger.");
+      steps.push(all?"Pick one of the files you saved.":"Pick the file you saved.");
+      steps.push(matte?"Tick Use a Track Matte and pick the side by side layout.":"Set Transition Point to <b>"+point+" ms</b>.");
+      if(r.shape==="both")lines.push("The vertical file goes in Vertical Scene Transitions, which comes with the Aitum Vertical plugin. Same steps.");
+    }
+  }else if(all){
+    $("resTitle").textContent=r.count+" files rendered";
+    lines.push(`seed <b>${r.seed}</b> · format ${FMT_LABEL[r.format]}`);
+    r.files.forEach(f=>lines.push(`${esc(f.name)}: <b>${f.transition_ms} ms</b>`));
+  }else{
+    $("resTitle").textContent=FMT_LABEL[r.format]+" ready";
+    lines.push(isEffect(r.style)?`${r.frames} frames · effect ${esc(STYLE_LABEL[r.style]||r.style)}`
+      :`${r.count} images · ${r.frames} frames · style ${esc(r.style)}`+(r.direction&&DIR_OPTS[r.style]?` (${esc(r.direction)})`:"")+
+        (r.fx_layer?` · ${esc(STYLE_LABEL[r.fx_layer]||r.fx_layer)} behind`:""));
+    lines.push(`seed <b>${r.seed}</b> · ${size(r.bytes)}`);
+    if(!matte)lines.push(`OBS transition point: <b>${r.transition_ms} ms</b>`);
+  }
+  if(r.audio_dropped)lines.push("Sound is not included in a PNG sequence.");
+  if(r.stopped)lines.push("Stopped early. These are the ones that were finished.");
+  if(r.failed&&r.failed.length)lines.push("Didn't work: "+r.failed.map(f=>esc(fxLabel(f.style))).join(", ")+".");
+  if(r.locked&&r.locked.length)lines.push("Couldn't replace "+r.locked.map(esc).join(", ")+". OBS may be using "+(r.locked.length>1?"them":"it")+".");
+  if(!isNew()&&r.saved)lines.push(`Saved to: <b>${esc(r.saved)}</b>`);
+  $("resMeta").innerHTML=lines.filter(Boolean).join("<br>");
+  $("resSteps").innerHTML=steps.map(x=>"<li>"+x+"</li>").join("");
+  $("resSteps").classList.toggle("hide",!steps.length);
 }
 
 // ---- generate ----
-$("gen").onclick=async ()=>{
-  if(!emotes.length&&!isEffect(style)){flashErr("Add at least one image first, or pick one of the effects.");return;}
-  startWork($("gen"),"Working…");
+async function run(btn,label,call,extra,finish){
+  startWork(btn,label);
   try{
-    const r=await callWithAssets(p=>window.pywebview.api.generate(p));
-    if(r.ok){
-      $("progFill").style.width="100%";
-      $("progLabel").textContent="Done";
-      lastOut=r.out; lastFmt=r.format||"webm"; lastFolder=null;
-      lastTptMs=r.transition_ms;
-      $("seed").value=r.seed;              // show the seed that was actually used
-      $("resTitle").textContent=FMT_LABEL[lastFmt]+" ready";
-      $("resMeta").innerHTML=
-        (isEffect(style)?`${r.frames} frames · effect ${esc(STYLE_LABEL[style]||style)}<br>`
-        :`${r.count} images · ${r.frames} frames · style ${r.direction?esc(style)+" ("+esc(r.direction)+")":esc(style)}<br>`)+
-        `seed <b>${r.seed}</b><br>OBS transition point: <b>${r.transition_ms} ms</b>`+
-        (r.audio_dropped?`<br>Sound is not included in a PNG sequence.`:``);
-      $("errText").style.display="none";
-      $("saveBtn").style.display="inline-block";
-      $("saveBtn").textContent="Save file…";
-      $("saveBtn").dataset.mode="one";
-      $("copyTpt2").style.display="inline-block";
-      $("openFolder").style.display="none";
-      $("result").classList.add("show");$("result").classList.remove("err");
-      $("obsNote").style.display="block";
-      setTimeout(()=>$("progress").classList.remove("show"),800);
-    }else{
-      $("progress").classList.remove("show");
-      flashErr(r.error||"Render failed", r.trace);
-    }
-  }catch(e){$("progress").classList.remove("show");flashErr("Bridge error: "+e.message);}
-  finally{endWork();}
+    const r=await callWithAssets(call,extra);
+    if(r.ok){finish(r);lastFolder=null}
+    else if(r.cancelled)toast("Stopped");
+    else showErr("Couldn't make it",r.error,r.trace);
+  }catch(e){showErr("Something went wrong",e.message)}
+  finally{endWork()}
+}
+$("gen").onclick=()=>{
+  if(working)return;
+  if(!emotes.length&&!isEffect(style)){showErr("No images yet","Add at least one image first, or pick one of the effects.");return}
+  const st=style, sh=$("shape").value;
+  run($("gen"),"Working…",p=>window.pywebview.api.generate(p),null,r=>{
+    done=Object.assign(r,{kind:"one",style:st,shape:sh}); $("seed").value=r.seed;
+  });
 };
 
-$("genAll").onclick=async ()=>{
-  // with no images only the effects can be rendered, the app skips the rest
-  startWork($("genAll"),"Rendering…");
-  try{
-    const r=await callWithAssets(p=>window.pywebview.api.generate_all(p));
-    if(r.ok){
-      $("progFill").style.width="100%";
-      $("progLabel").textContent="Done";
-      lastFmt=r.format||"webm"; lastFolder=null;
-      $("seed").value=r.seed;
-      $("resTitle").textContent=`${r.count} styles rendered`;
-      $("resMeta").innerHTML=
-        `seed <b>${r.seed}</b> · format ${FMT_LABEL[lastFmt]}<br>`+
-        (r.audio_dropped?`Sound is not included in a PNG sequence.<br>`:``)+
-        r.files.map(f=>`stinger_${esc(f.style)}${EXT[lastFmt]} — <b>${f.transition_ms} ms</b>`).join("<br>");
-      $("errText").style.display="none";
-      $("saveBtn").style.display="inline-block";
-      $("saveBtn").textContent="Save all…";
-      $("saveBtn").dataset.mode="all";
-      $("copyTpt2").style.display="none";
-      $("openFolder").style.display="none";
-      $("result").classList.add("show");$("result").classList.remove("err");
-      $("obsNote").style.display="block";
-      setTimeout(()=>$("progress").classList.remove("show"),800);
-    }else{
-      $("progress").classList.remove("show");
-      flashErr(r.error||"Batch render failed", r.trace);
-    }
-  }catch(e){$("progress").classList.remove("show");flashErr("Bridge error: "+e.message);}
-  finally{endWork();}
+// ---- every style: pick which ones ----
+const ticked=new Set(STYLES);
+function openPicker(){
+  const box=$("pickAllBody"); box.textContent="";
+  const noPics=!emotes.length;
+  const groups=[["With your images",STYLES]].concat(FX_GROUPS.map(g=>["Effects: "+g[0],g[1]]));
+  groups.forEach(([name,list],gi)=>{
+    const off=gi===0&&noPics, w=document.createElement("div"), h=document.createElement("h3");
+    w.className="tick"; h.textContent=name;
+    if(off){const n=document.createElement("span");n.className="note";n.textContent="Add images to use these";h.appendChild(n)}
+    else{const b=document.createElement("button");b.className="linkish";b.textContent="All or none";
+      b.onclick=()=>{const all=list.every(x=>ticked.has(x));list.forEach(x=>all?ticked.delete(x):ticked.add(x));openPicker()};h.appendChild(b)}
+    const c=document.createElement("div"); c.className="cells";
+    list.forEach(x=>{
+      const l=document.createElement("label"), i=document.createElement("input");
+      i.type="checkbox"; i.disabled=off; i.checked=!off&&ticked.has(x);
+      i.onchange=()=>{i.checked?ticked.add(x):ticked.delete(x);countPicker()};
+      l.appendChild(i); l.appendChild(document.createTextNode(fxLabel(x))); c.appendChild(l);
+    });
+    w.appendChild(h); w.appendChild(c); box.appendChild(w);
+  });
+  countPicker(); $("pickAll").classList.remove("hide");
+}
+function picked(){return STYLES.concat(EFFECTS).filter(x=>ticked.has(x)&&(emotes.length||isEffect(x)))}
+function countPicker(){
+  const n=picked().length*($("shape").value==="both"?2:1);
+  $("pickAllCount").textContent=n?n+(n===1?" file":" files"):"Nothing picked yet";
+  $("pickAllGo").disabled=!n; $("pickAllGo").style.opacity=n?1:0.4;
+}
+$("pickAllNo").onclick=()=>$("pickAll").classList.add("hide");
+$("pickAll").onclick=e=>{if(e.target===$("pickAll"))$("pickAll").classList.add("hide")};
+$("genAll").onclick=()=>{if(!working)openPicker()};
+$("pickAllGo").onclick=()=>{
+  $("pickAll").classList.add("hide");
+  const sh=$("shape").value;
+  // colours are sent per effect, so each one gets the colours picked for it
+  run($("genAll"),"Rendering…",p=>window.pywebview.api.generate_all(p),
+      {styles:picked(),allColours:JSON.parse(JSON.stringify(fxColours)),
+       hue:+$("fxHue").value,saturation:+$("fxSat").value},
+      r=>{done=Object.assign(r,{kind:"all",shape:sh})});
 };
 
 // paths come back from native dialogs, but they still land in innerHTML
@@ -2387,39 +2899,153 @@ function esc(v){
   return String(v==null?"":v).replace(/[&<>"']/g,c=>(
     {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function flashErr(msg,trace){
-  $("resTitle").textContent="Couldn't render";
-  $("resMeta").textContent=msg;
-  $("saveBtn").style.display="none";
-  $("copyTpt2").style.display="none";
-  $("openFolder").style.display="none";
-  if(trace){$("errText").style.display="block";$("errText").textContent=trace;}
-  else $("errText").style.display="none";
-  $("result").classList.add("show","err");
+// Problems get their own box. They used to replace the finished render, and
+// its Save button went with it.
+function showErr(title,msg,trace){
+  $("errTitle").textContent=title; $("errMsg").textContent=msg||"";
+  $("errText").textContent=trace||""; $("errMore").classList.toggle("hide",!trace); $("errMore").open=false;
+  $("errBar").classList.remove("hide"); $("errBar").scrollIntoView({block:"nearest"});
 }
-$("saveBtn").onclick=async ()=>{
-  if($("saveBtn").dataset.mode==="all"){
-    const r=await window.pywebview.api.save_all();
-    if(r.ok){
-      lastFolder=r.folder;
-      $("openFolder").style.display="inline-block";
-      $("resMeta").innerHTML+=`<br>Saved <b>${r.saved}</b> files to: <b>${esc(r.folder)}</b>`;
+function hideErr(){$("errBar").classList.add("hide")}
+$("errClose").onclick=hideErr;
+async function save(){
+  if(!done||working)return;
+  hideErr();
+  let r;
+  try{r=done.kind==="all"?await window.pywebview.api.save_all():await window.pywebview.api.save_last()}
+  catch(e){r={ok:false,error:e.message}}
+  if(r.ok){
+    lastFolder=r.folder;
+    done.saved=done.kind==="all"?r.folder:r.saved.join(", "); done.locked=r.locked;
+    showResult();
+  }else if(!r.cancelled)showErr("Couldn't save it",r.error+" Your transition is still here, so you can try again.");
+}
+$("saveBtn").onclick=save;
+$("saveBtn2").onclick=()=>done&&done.saved?$("openFolder").click():save();
+
+// ---- small message at the bottom of the window ----
+let toastTimer=0;
+function toast(msg,ms){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),ms||1400);
+}
+
+// ---- undo and redo ----
+// Every change to the controls is saved as a snapshot of the settings. A
+// slider drag only counts once: the snapshot is taken a moment after the
+// last change, and the one before it is what undo goes back to.
+const undoStack=[], redoStack=[];
+let undoBase=null, undoTimer=0, applyingUndo=false;
+function snapshot(){return JSON.stringify({s:currentSettings(),im:emotes.map(e=>[e.uid,e.weight||1])})}
+function recordChange(){
+  undoTimer=0;
+  const s=snapshot();
+  if(undoBase===null){undoBase=s;return}
+  if(s===undoBase)return;
+  undoStack.push(undoBase);
+  if(undoStack.length>100)undoStack.shift();
+  undoBase=s; redoStack.length=0; syncUndo();
+}
+function syncUndo(){$("undoBtn").disabled=!undoStack.length;$("redoBtn").disabled=!redoStack.length}
+$("undoBtn").onclick=()=>undo(); $("redoBtn").onclick=()=>redo();
+function noteChange(){
+  if(applyingUndo)return;
+  clearTimeout(undoTimer); undoTimer=setTimeout(recordChange,300);
+}
+// a change still waiting to be saved has to land before undo looks at the list
+function flushChange(){if(undoTimer){clearTimeout(undoTimer);recordChange()}}
+function restore(json){
+  applyingUndo=true;
+  try{
+    const o=JSON.parse(json);
+    emotes=o.im.map(([id,w])=>Object.assign(allEmotes[id],{weight:w}));
+    renderThumbs(); applySettings(o.s);
+  }finally{applyingUndo=false}
+  undoBase=snapshot();
+}
+function undo(){
+  flushChange();
+  if(!undoStack.length){toast("Nothing to undo");return}
+  redoStack.push(undoBase);
+  restore(undoStack.pop());
+  syncUndo(); toast("Undo");
+}
+function redo(){
+  flushChange();
+  if(!redoStack.length){toast("Nothing to redo");return}
+  undoStack.push(undoBase);
+  restore(redoStack.pop());
+  syncUndo(); toast("Redo");
+}
+["input","change","click"].forEach(ev=>{
+  $("controls").addEventListener(ev,noteChange);
+  $("controls").addEventListener(ev,draw);
+});
+
+// ---- keyboard shortcuts ----
+function stepFrame(dir){
+  const n=Math.max(2,Math.round(curFps()*(+$("dur").value)));
+  if(playing)setPlaying(false),stopAudio();
+  tNorm=clamp01(Math.round(tNorm*(n-1)+dir)/(n-1));
+  $("scrub").value=tNorm*100; draw();
+}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!$("pickAll").classList.contains("hide")){$("pickAll").classList.add("hide");return}
+  if(!$("pickAll").classList.contains("hide"))return;
+  const t=e.target, tag=(t&&t.tagName||"").toLowerCase();
+  // leave typing alone: the seed box and dropdowns keep their own keys
+  const typing=tag==="textarea"||tag==="select"||
+    (tag==="input"&&!["range","checkbox","color","button"].includes(t.type));
+  const k=(e.key||"").toLowerCase();
+  if(e.ctrlKey||e.metaKey){
+    if(e.altKey)return;
+    if(k==="z"&&!typing){e.preventDefault();e.shiftKey?redo():undo();return}
+    if(k==="y"&&!typing){e.preventDefault();redo();return}
+    if(k==="enter"){e.preventDefault();if(!$("gen").disabled)$("gen").click();return}
+    if(k==="s"){
+      e.preventDefault();
+      save();
+      return;
     }
-    else if(!r.cancelled){flashErr("Save failed: "+(r.error||"unknown"));}
     return;
   }
-  if(!lastOut)return;
-  const r=await window.pywebview.api.save_as(lastOut,lastFmt);
-  if(r.ok){
-    lastFolder=r.folder||null;
-    if(lastFolder)$("openFolder").style.display="inline-block";
-    $("resMeta").innerHTML+=`<br>Saved to: <b>${esc(r.dest)}</b>`;
-  }
-  else if(!r.cancelled){flashErr("Save failed: "+(r.error||"unknown"));}
+  if(typing||e.altKey)return;
+  // space on a button or tick box presses it, everywhere else it plays
+  if(e.key===" "&&!["button","summary"].includes(tag)&&t.type!=="checkbox"){e.preventDefault();$("play").click();return}
+  // arrows on a slider move the slider, everywhere else they step the preview
+  if(tag==="input")return;
+  if(e.key==="ArrowLeft"){e.preventDefault();stepFrame(-1);return}
+  if(e.key==="ArrowRight"){e.preventDefault();stepFrame(1);return}
+});
+
+// ---- the two layouts ----
+// One set of controls, two arrangements. Nothing is lost when switching, and
+// anything new only has to be added once.
+document.querySelectorAll("[data-new]").forEach(e=>{e.dataset.old=e.textContent});
+document.querySelectorAll("#parts .row").forEach(row=>{
+  const l=row.querySelector("label"), f=row.querySelector("input,select");
+  if(l&&f&&f.id)l.htmlFor=f.id;
+});
+function applyLayout(name){
+  layout=name==="old"?"old":"new";
+  document.body.classList.toggle("new",isNew()); document.body.classList.toggle("old",!isNew());
+  document.querySelectorAll("#controls [data-rows]").forEach(box=>{
+    if(!!box.closest(".newonly")!==isNew())return;
+    box.dataset.rows.split(" ").forEach(id=>box.appendChild($(id)));
+  });
+  document.querySelectorAll("[data-new]").forEach(e=>{e.textContent=isNew()?e.dataset.new:e.dataset.old});
+  $("layoutBtn").textContent=isNew()?"Old layout":"New layout";
+  fillFxSelects(); syncDirection(); syncStyleUi(); syncFiles(); renderThumbs();
+  refreshVals(); buildSprites(); updateTpt(); updateEstimate(); showResult(); hideErr();
+}
+$("layoutBtn").onclick=()=>{
+  applyLayout(isNew()?"old":"new");
+  try{window.pywebview.api.set_layout(layout)}catch(e){}
 };
 
 // init
-syncDirection();syncStyleUi();buildSprites();updateTpt();updateEstimate();updatePngNote();
+applyLayout("new"); syncUndo();
+undoBase=snapshot();
 requestAnimationFrame(loop);
 </script>
 </body>

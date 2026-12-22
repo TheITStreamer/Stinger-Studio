@@ -141,6 +141,13 @@ DROP_GRIDS = {1: (1, 1), 2: (2, 1), 3: (3, 1), 4: (2, 2), 6: (3, 2),
 
 _M32 = 0xFFFFFFFF
 
+# 32 bit floats: about a third faster than 64 bit and the picture is the same
+FLOAT = np.float32
+# These draw hard edged grids, where a tiny rounding difference moves a whole
+# block. They keep 64 bit coordinates so they match the preview exactly.
+EXACT = ("glitch", "sand", "channel", "loading", "blinds", "matrix", "health",
+         "static", "vhs", "bitwipe", "tiles", "diamond", "lag", "signal")
+
 
 # --------------------------------------------------------------------------
 # noise. Integer hash with 32 bit wraparound, matched in JS with Math.imul.
@@ -158,7 +165,9 @@ def hash2(x, y, s):
         h = x * np.uint32(374761393) + y * np.uint32(668265263) + s
         h = (h ^ (h >> np.uint32(13))) * np.uint32(1274126177)
         h = h ^ (h >> np.uint32(16))
-    return h.astype(np.float64) / 4294967296.0
+    # the top 24 bits fit a 32 bit float exactly, so the result can never
+    # round up to 1.0 and run off the end of a palette
+    return (h >> np.uint32(8)).astype(FLOAT) * FLOAT(1.0 / 16777216.0)
 
 
 def vnoise(x, y, s):
@@ -263,7 +272,7 @@ def fx_glitch(U, V, st):
     bx0 = np.floor((U + shift) * 8.0)
     m = (0.5 * hash2(b, 1, s + 7) + 0.3 * hash2(b2, step, s + 8)
          + 0.2 * hash2(bx0, b2, s + 9 + step))
-    a = (m < k).astype(np.float64)
+    a = (m < k).astype(FLOAT)
     return out[0] * grain, out[1] * grain, out[2] * grain, a
 
 
@@ -412,7 +421,7 @@ def fx_pixelate(U, V, st):
     cy = np.floor(V * 9.0)
     hf = hash2(np.floor(U * 27.0), np.floor(V * 27.0), s + 61)
     m = 0.5 * hash2(cx, cy, s + 60) + 0.5 * hf
-    a = (m < k).astype(np.float64)
+    a = (m < k).astype(FLOAT)
     g = _c01(((cx + 0.5) / 9.0 / asp + (cy + 0.5) / 9.0) * 0.5) * 2.0
     w1 = _c01(g)
     w2 = _c01(g - 1.0)
@@ -432,13 +441,13 @@ def fx_vhs(U, V, st):
     c = _c01((k - 0.6 * hr) / 0.4)
     # jitter only while a line is part way in, so it can't poke in early
     # or leave a gap once it is home
-    a = (U > (asp + 0.02) * (1.0 - c) + jit * c * (1.0 - c) * 4.0).astype(np.float64)
+    a = (U > (asp + 0.02) * (1.0 - c) + jit * c * (1.0 - c) * 4.0).astype(FLOAT)
     uu = U + jit
     ln = 0.85 + 0.15 * hash2(row, step, s + 73)
     ln = np.where(row.astype(np.int64) % 2 == 1, ln * 0.85, ln)
     r, g, b = 0.05 * ln, 0.18 * ln, 0.80 * ln
     streak = (hash2(np.floor(uu * 40.0 + hr * 40.0), row, s + 74 + step)
-              > 0.985).astype(np.float64)
+              > 0.985).astype(FLOAT)
     pos = sec * 0.45 - math.floor(sec * 0.45)
     band = (np.abs(V - pos) < 0.04) * 0.85
     noise = hash2(np.floor(uu * 300.0), row, s + 75 + step)
@@ -487,7 +496,7 @@ def fx_glass(U, V, st):
             ix = np.where(near, cx, ix)
             iy = np.where(near, cy, iy)
     hs = hash2(ix, iy, s + 82)
-    a = (hs < k).astype(np.float64)
+    a = (hs < k).astype(FLOAT)
     pop = _c01(1.0 - (k - hs) / 0.08) * a
     crack = _c01(1.0 - (d2 - d1) / 0.006)
     shade = 0.55 + 0.45 * hash2(ix, iy, s + 84)
@@ -795,7 +804,7 @@ def fx_signal(U, V, st):
     bx = np.floor(U * 9.0)
     by = np.floor(V * 9.0)
     m = 0.7 * hash2(bx, by, s + 270) + 0.3 * hash2(bx, by, s + 271 + step)
-    a = (m < k).astype(np.float64)
+    a = (m < k).astype(FLOAT)
     fine = 0.8 + 0.2 * hash2(np.floor(U * 160.0), np.floor(V * 160.0), s + 272 + step)
     tear = hash2(np.floor(V * 90.0), step, s + 273) > 0.93
     out = [np.where(tear, 0.95, (0.15 + 0.6 * hash2(bx, by, s + 274 + c * 13 + step)) * fine)
@@ -820,7 +829,7 @@ def fx_datamosh(U, V, st):
     s, sec, k = st["salt"], st["sec"], st["k"]
     bx = np.floor(U * 12.0)
     by = np.floor(V * 7.0)
-    a = (hash2(bx, by, s + 280) < k).astype(np.float64)
+    a = (hash2(bx, by, s + 280) < k).astype(FLOAT)
     dx = (hash2(bx, by, s + 281) - 0.5) * 0.6
     dy = (hash2(bx, by, s + 282) - 0.5) * 0.6 + 0.3
     q = np.floor(V * 60.0) / 60.0
@@ -892,7 +901,7 @@ def fx_bitwipe(U, V, st):
     diag = _c01((bx / (asp * 16.0) + by / 16.0) * 0.5)
     h = hash2(bx, by, s + 320)
     m = 0.85 * (diag if st["entering"] else 1.0 - diag) + 0.15 * h
-    a = (m < k).astype(np.float64)
+    a = (m < k).astype(FLOAT)
     ci = np.floor(hash2(bx, by, s + 321) * 4.0).astype(np.int64)
     lx = _frac(U * 16.0)
     ly = _frac(V * 16.0)
@@ -1101,7 +1110,7 @@ def fx_loading(U, V, st):
     seg = np.floor(xl * 20.0)
     xc = (seg + 0.5) / 20.0
     lim = k * 1.05
-    a = (xc < lim).astype(np.float64)
+    a = (xc < lim).astype(FLOAT)
     stripe = _frac((U + V) * 8.0 - sec * 2.0) < 0.5
     lf = _frac(xl * 20.0)
     sh = ((0.8 + 0.2 * (1.0 - V)) * np.where((lf < 0.04) | (lf > 0.96), 0.55, 1.0)
@@ -1130,7 +1139,7 @@ def fx_lag(U, V, st):
     kq = math.floor(k * 8.0) / 8.0
     bx = np.floor(U / asp * 16.0)
     by = np.floor(V * 9.0)
-    a = (hash2(bx, by, s + 390) < kq).astype(np.float64)
+    a = (hash2(bx, by, s + 390) < kq).astype(FLOAT)
     ox = (hash2(bx, by, s + 391 + step) - 0.5) * 0.1
     f = _frac((U + ox) * 3.0 + V * 2.0)
     fr = _frac((U + ox + 0.01) * 3.0 + V * 2.0)
@@ -1237,8 +1246,9 @@ def render_effect(effect, w, h, t, sec, k, entering, seed,
     k is the eased cover amount (0 = clear, 1 = fully covered). entering is
     True up to the transition point and False after it."""
     gw, gh = grid_size(effect, w, h)
-    ii = (np.arange(gw, dtype=np.float64) + 0.5) / gh
-    jj = (np.arange(gh, dtype=np.float64) + 0.5) / gh
+    kind = np.float64 if effect in EXACT else FLOAT
+    ii = ((np.arange(gw, dtype=np.float64) + 0.5) / gh).astype(kind)
+    jj = ((np.arange(gh, dtype=np.float64) + 0.5) / gh).astype(kind)
     U, V = np.meshgrid(ii, jj)
     seed = int(seed) % 4294967296
     st = {
@@ -1269,7 +1279,7 @@ def render_effect(effect, w, h, t, sec, k, entering, seed,
     r, g, b, a = FX[effect](U, V, st)
     rgb = np.stack([r, g, b], axis=-1)
     if effect in TINT_EFFECTS:
-        rgb = rgb * (np.array(tint[:3], dtype=np.float64) / 255.0)
+        rgb = rgb * (np.array(tint[:3], dtype=FLOAT) / 255.0)
     if abs(hue) > 1e-6 or abs(sat - 1.0) > 1e-6:
         rgb = rgb @ colour_matrix(hue, sat).T
     rgba = np.concatenate([np.clip(rgb, 0.0, 1.0), _c01(a)[..., None]], axis=-1)

@@ -39,7 +39,7 @@ REM --- 2. install deps (log everything) ---
 echo.
 echo Installing packages (this can take a minute)...
 !PY! -m pip install --upgrade pip >> "%LOG%" 2>&1
-!PY! -m pip install pillow numpy pywebview pyinstaller >> "%LOG%" 2>&1
+!PY! -m pip install -r requirements.txt >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo [X] pip install failed. See build_log.txt for the reason.
   goto :fail

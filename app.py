@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-app.py — Stinger Studio desktop app.
+app.py: the Stinger Studio desktop app.
 
 Opens a native window wrapping the HTML UI. The UI calls into the `Api` class
 below via pywebview's JS bridge. The bridge saves uploaded images to a temp
@@ -16,11 +16,14 @@ import base64
 import json
 import multiprocessing
 import os
+import random
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import traceback
 import urllib.request
 import webbrowser
@@ -35,7 +38,7 @@ import engine
 
 # Bump this when you cut a release. The app compares it against the newest tag
 # on the Releases page and shows a banner when there is a newer one.
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.2.0"
 
 REPO = "TheITStreamer/Stinger-Studio"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -98,48 +101,122 @@ def config_dir():
 # Shipped presets. These always exist and can't be deleted.
 BUILTIN_PRESETS = {
     "Fast punch": {
-        "style": "burst", "duration": 0.8, "hold": 0.04, "density": 2.4,
+        "style": "burst", "duration": 2.5, "hold": 0.04, "density": 2.4,
         "emotePx": 150, "res": "1920x1080", "fps": 60, "quality": 26,
         "inFrac": 0.45, "easing": "overshoot", "direction": None,
         "outline": 0, "outlineColor": "#000000", "shadow": False, "fmt": "webm",
         "volume": 100, "fadeOut": False,
     },
     "Slow flood": {
-        "style": "rain", "duration": 2.0, "hold": 0.16, "density": 2.6,
+        "style": "rain", "duration": 6.0, "hold": 0.16, "density": 2.6,
         "emotePx": 180, "res": "1920x1080", "fps": 30, "quality": 28,
         "inFrac": 0.55, "easing": "smooth", "direction": "down",
         "outline": 0, "outlineColor": "#000000", "shadow": True, "fmt": "webm",
         "volume": 100, "fadeOut": True,
     },
     "Curtain wipe": {
-        "style": "wipe", "duration": 1.4, "hold": 0.1, "density": 2.2,
+        "style": "wipe", "duration": 4.0, "hold": 0.1, "density": 2.2,
         "emotePx": 170, "res": "1920x1080", "fps": 60, "quality": 24,
         "inFrac": 0.5, "easing": "smooth", "direction": "right",
         "outline": 3, "outlineColor": "#ffffff", "shadow": False, "fmt": "webm",
         "volume": 100, "fadeOut": True,
     },
     "Chaos bounce": {
-        "style": "swarm", "duration": 1.2, "hold": 0.06, "density": 3.0,
+        "style": "swarm", "duration": 4.0, "hold": 0.06, "density": 3.0,
         "emotePx": 140, "res": "1920x1080", "fps": 60, "quality": 28,
         "inFrac": 0.4, "easing": "bounce", "direction": None,
         "outline": 2, "outlineColor": "#000000", "shadow": True, "fmt": "webm",
         "volume": 100, "fadeOut": False,
     },
     "Popcorn pop": {
-        "style": "popcorn", "duration": 1.1, "hold": 0.08, "density": 2.6,
+        "style": "popcorn", "duration": 4.0, "hold": 0.08, "density": 2.6,
         "emotePx": 160, "res": "1920x1080", "fps": 60, "quality": 26,
         "inFrac": 0.5, "easing": "smooth", "direction": None,
         "outline": 0, "outlineColor": "#000000", "shadow": False, "fmt": "webm",
         "volume": 100, "fadeOut": True,
     },
     "Glass break": {
-        "style": "shatter", "duration": 1.6, "hold": 0.1, "density": 2.4,
+        "style": "shatter", "duration": 5.0, "hold": 0.1, "density": 2.4,
         "emotePx": 170, "res": "1920x1080", "fps": 60, "quality": 26,
         "inFrac": 0.45, "easing": "smooth", "direction": None,
         "outline": 0, "outlineColor": "#000000", "shadow": True, "fmt": "webm",
         "volume": 100, "fadeOut": False,
     },
 }
+
+
+TEMP_PREFIXES = ("stinger_app_", "stinger_bake_", "stinger_png_")
+
+
+def sweep_old_temp(days=2):
+    """Remove temp folders that earlier versions left behind. Only ours, and
+    only old ones, so a second copy of the app that is open is left alone."""
+    root = tempfile.gettempdir()
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        if name.startswith(TEMP_PREFIXES):
+            p = os.path.join(root, name)
+            try:
+                if (os.path.isdir(p)
+                        and time.time() - os.path.getmtime(p) > days * 86400):
+                    shutil.rmtree(p, ignore_errors=True)
+            except OSError:
+                pass
+
+
+def plain_error(e):
+    """Turn the common file errors into something a person can act on."""
+    if isinstance(e, PermissionError):
+        return ("That file is locked. If OBS is using it, save with a "
+                "different name.")
+    if isinstance(e, FileNotFoundError):
+        return "That folder or file isn't there any more."
+    if getattr(e, "errno", None) == 28:
+        return "The drive is full."
+    return str(e) or type(e).__name__
+
+
+def write_json(path, data):
+    """Save without ever leaving a half written file. The new file is written
+    next to the old one and then swapped in, and a copy is kept as .bak."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    try:
+        shutil.copyfile(path, path + ".bak")
+    except OSError:
+        pass
+
+
+def read_json(path):
+    """Read a dict. A damaged file falls back to the .bak copy, and is put
+    aside so the next save can't replace the good backup with it."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return data
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return {}
+    except ValueError:
+        try:
+            os.replace(path, path + ".damaged")
+        except OSError:
+            pass
+    try:
+        with open(path + ".bak", "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 class Api:
@@ -150,6 +227,11 @@ class Api:
         self.presets_path = os.path.join(config_dir(), "presets.json")
         self.settings_path = os.path.join(config_dir(), "settings.json")
         self.batch_files = []
+        self._last = None               # the finished render, ready to save
+        self._run = 0
+        self._stop = threading.Event()
+        self._busy = threading.Lock()
+        self._files_lock = threading.RLock()
         # content hash -> file on disk, so an image crosses the bridge once
         self.assets = {}
         self.assetdir = os.path.join(self.workdir, "emotes")
@@ -222,9 +304,7 @@ class Api:
     def skip_update(self, tag):
         """Remember that this version was dismissed so it stops nagging."""
         try:
-            data = self._read_settings()
-            data["skipUpdate"] = tag
-            self._write_settings(data)
+            self._set_setting("skipUpdate", tag)
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -257,7 +337,6 @@ class Api:
 
     def ffmpeg_ok(self):
         """Quick check the render backend is usable; surfaced in the UI."""
-        import subprocess
         try:
             subprocess.run([engine.FFMPEG, "-version"],
                            capture_output=True, check=True,
@@ -271,15 +350,14 @@ class Api:
     # Re-rendering with the same images sends no image data at all.
     def have_hashes(self, hashes):
         """Tell the UI which of these it still needs to upload."""
-        missing = [h for h in (hashes or []) if h and h not in self.assets]
-        return {"ok": True, "missing": missing}
+        return {"ok": True, "missing": self._missing(hashes or [])}
 
     def sync_assets(self, items):
         """items: [{hash, name, dataUrl}]. Only new hashes need a dataUrl."""
         try:
             for it in items or []:
                 h = it.get("hash")
-                if not h or h in self.assets:
+                if not h or not self._missing([h]):
                     continue
                 data_url = it.get("dataUrl")
                 if not data_url:
@@ -295,7 +373,8 @@ class Api:
             return {"ok": False, "error": str(e)}
 
     def _missing(self, hashes):
-        return [h for h in hashes if h and h not in self.assets]
+        return [h for h in hashes
+                if h and not os.path.isfile(self.assets.get(h, ""))]
 
     def _resolve(self, payload):
         """Turn the payload's hash lists into file paths.
@@ -313,8 +392,18 @@ class Api:
                 self.assets.get(logo_h) if logo_h else None)
 
     # ---------------- rendering ----------------
-    def _build_args(self, payload, paths, audio_path, logo_path=None):
+    def _shapes(self, payload):
+        """[(name ending, width, height)] for the shapes that were asked for."""
         w, h = (int(x) for x in payload.get("res", "1920x1080").split("x"))
+        shape = payload.get("shape") or "h"
+        out = []
+        if shape != "v":
+            out.append(("", w, h))
+        if shape in ("v", "both"):
+            out.append(("_vertical", h, w))
+        return out
+
+    def _build_args(self, payload, paths, audio_path, logo_path=None):
         seed = payload.get("seed")
         try:
             seed = int(seed) if seed not in (None, "") else None
@@ -322,9 +411,8 @@ class Api:
             seed = None
         return dict(
             images=paths,
-            width=w, height=h,
             fps=int(payload.get("fps", 30)),
-            duration=float(payload.get("duration", 1.2)),
+            duration=float(payload.get("duration", 5.0)),
             hold=float(payload.get("hold", 0.08)),
             density=float(payload.get("density", 2.0)),
             emote_px=int(payload.get("emotePx", 160)),
@@ -358,121 +446,227 @@ class Api:
             colours=payload.get("colours") or None,
             gradient=bool(payload.get("gradient", True)),
             drops=int(payload.get("drops") or 12),
+            fx_layer=payload.get("fxLayer") or None,
+            fx_direction=payload.get("fxDirection") or None,
         )
 
-    def generate(self, payload):
-        """Render a stinger. payload carries images + settings from the UI.
-
-        Returns {ok, out, transition_ms, frames, count, seed} or {ok:False, error}.
-        """
+    def _tell(self, js):
+        """Run a line of script in the window. Never lets a render fail."""
         try:
-            if (not payload.get("emoteHashes")
-                    and payload.get("style") not in engine.EFFECTS):
+            window.evaluate_js(js)
+        except Exception:
+            pass
+
+    def _progress(self, call):
+        """A progress callback that only speaks up when the number changes.
+        Talking to the window once per frame slowed long renders down."""
+        last = [None]
+
+        def on_progress(stage, done, total):
+            pct = int(done * 100 / total) if total else 0
+            if (stage, pct) != last[0]:
+                last[0] = (stage, pct)
+                self._tell(call(stage, pct))
+        return on_progress
+
+    def cancel(self):
+        """Stop the render that is running. Its call returns 'cancelled'."""
+        self._stop.set()
+        return {"ok": True}
+
+    def generate(self, payload):
+        """Render a stinger, or two when both shapes are wanted.
+
+        Returns {ok, transition_ms, frames, count, seed, bytes, ...} or
+        {ok: False, error}."""
+        if not self._busy.acquire(blocking=False):
+            return {"ok": False, "error": "Still working on the last one."}
+        try:
+            self._stop.clear()
+            style = payload.get("style", "rain")
+            if not payload.get("emoteHashes") and style not in engine.EFFECTS:
                 return {"ok": False, "error": "Add at least one image first, "
                                               "or pick one of the effects."}
             try:
                 paths, audio_path, logo_path = self._resolve(payload)
             except KeyError as miss:
                 return {"ok": False, "missing": miss.args[0],
-                        "error": "Image data went missing — sending it again."}
+                        "error": "Image data went missing. Sending it again."}
             args = self._build_args(payload, paths, audio_path, logo_path)
-
+            if args["seed"] is None:
+                args["seed"] = random.randrange(2 ** 31)
             fmt = args["fmt"]
             if fmt == "png":
                 args["audio"] = None
-            out = os.path.join(self.workdir, "stinger" + engine.EXT.get(fmt, ".webm"))
+            ext = engine.EXT.get(fmt, ".webm")
 
-            def on_progress(stage, done, total):
-                # push a progress event into the UI; ignore if window not ready
+            # a new name every time, so the last finished file is still there
+            # to save if this one gets cancelled
+            self._run += 1
+            shapes = self._shapes(payload)
+            files = []
+            r = {}
+            with engine.Session() as session:
+                for i, (ending, w, h) in enumerate(shapes):
+                    out = os.path.join(self.workdir,
+                                       f"stinger_{self._run}{ending}{ext}")
+                    r = engine.build(
+                        out=out, style=style, width=w, height=h,
+                        session=session, cancel=self._stop.is_set,
+                        progress=self._progress(
+                            lambda stage, pct, _i=i:
+                            "window.__stingerProgress && window."
+                            f"__stingerProgress('{stage}',{pct},{_i + 1},"
+                            f"{len(shapes)})"),
+                        **args)
+                    files.append((out, ending))
+            old = self._last
+            self._last = {"files": files, "fmt": fmt, "style": style}
+            for p, _ in (old or {}).get("files", []):
                 try:
-                    pct = int(done * 100 / total) if total else 0
-                    window.evaluate_js(
-                        f"window.__stingerProgress && window.__stingerProgress('{stage}',{pct})"
-                    )
-                except Exception:
+                    os.remove(p)
+                except OSError:
                     pass
-
-            r = engine.build(out=out, style=payload.get("style", "rain"),
-                             progress=on_progress, **args)
-            r["ok"] = True
-            r["audio_dropped"] = bool(audio_path) and fmt == "png"
+            r.pop("out", None)
+            r.update(ok=True, files=len(files),
+                     bytes=sum(os.path.getsize(p) for p, _ in files),
+                     audio_dropped=bool(audio_path) and fmt == "png")
             return r
+        except engine.Cancelled:
+            return {"ok": False, "cancelled": True}
         except Exception as e:
-            return {"ok": False, "error": str(e),
+            return {"ok": False, "error": plain_error(e),
                     "trace": traceback.format_exc()}
+        finally:
+            self._busy.release()
 
     def generate_all(self, payload):
-        """Render the current settings once per style into the workdir.
+        """Render the current settings once for each style in payload.styles.
 
-        Images are uploaded and written once, then reused for all 12 renders.
-        """
+        The images are prepared once and the same workers are kept for every
+        file. A style that fails is reported at the end, and the ones that
+        worked can still be saved."""
+        if not self._busy.acquire(blocking=False):
+            return {"ok": False, "error": "Still working on the last one."}
         try:
+            self._stop.clear()
             try:
                 paths, audio_path, logo_path = self._resolve(payload)
             except KeyError as miss:
                 return {"ok": False, "missing": miss.args[0],
-                        "error": "Image data went missing — sending it again."}
+                        "error": "Image data went missing. Sending it again."}
             args = self._build_args(payload, paths, audio_path, logo_path)
             fmt = args["fmt"]
             if fmt == "png":
                 args["audio"] = None
             ext = engine.EXT.get(fmt, ".webm")
 
-            # pin the seed once: otherwise an unset seed would be re-rolled for
-            # every style and the 12 files wouldn't share a layout
+            # pin the seed once: otherwise an unset seed would be rolled again
+            # for every style and the files wouldn't share a layout
             if args["seed"] is None:
-                import random
                 args["seed"] = random.randrange(2 ** 31)
 
-            outdir = os.path.join(self.workdir, "batch")
-            shutil.rmtree(outdir, ignore_errors=True)
+            wanted = payload.get("styles")
+            styles = [st for st in engine.ALL_STYLES
+                      if (wanted is None or st in wanted)
+                      and (paths or st in engine.EFFECTS)]
+            if not styles:
+                return {"ok": False, "error": "Pick at least one style. The "
+                                              "image styles need images."}
+            shapes = self._shapes(payload)
+            colours = payload.get("allColours") or {}
+            total = len(styles) * len(shapes)
+
+            self._run += 1
+            outdir = os.path.join(self.workdir, f"batch_{self._run}")
             os.makedirs(outdir, exist_ok=True)
+            results, made, failed = [], [], []
+            cancelled = False
+            n = 0
+            with engine.Session() as session:
+                for style in styles:
+                    mine = dict(args)
+                    # direction and colours belong to the style they were
+                    # picked for. Everything else uses its own.
+                    if style != payload.get("style"):
+                        mine["direction"] = mine["direction_out"] = None
+                    mine["colours"] = colours.get(style)
+                    if style in engine.effects.DEFAULT_COLOURS:
+                        mine["hue"], mine["saturation"] = 0.0, 1.0
+                    for ending, w, h in shapes:
+                        n += 1
+                        out = os.path.join(outdir,
+                                           f"stinger_{style}{ending}{ext}")
+                        try:
+                            r = engine.build(
+                                out=out, style=style, width=w, height=h,
+                                session=session, cancel=self._stop.is_set,
+                                progress=self._progress(
+                                    lambda stage, pct, _n=n, _s=style:
+                                    "window.__stingerBatch && window."
+                                    f"__stingerBatch({_n},{total},'{_s}',"
+                                    f"'{stage}',{pct})"),
+                                **mine)
+                        except engine.Cancelled:
+                            cancelled = True
+                            break
+                        except Exception as e:
+                            failed.append({"style": style,
+                                           "error": plain_error(e)})
+                            continue
+                        results.append({"name": os.path.basename(out),
+                                        "transition_ms": r["transition_ms"]})
+                        made.append(out)
+                    if cancelled:
+                        break
 
-            # the image styles need images; the effects always run
-            styles = (engine.STYLES if paths else []) + engine.EFFECTS
-            total = len(styles)
-            results = []
-            self.batch_files = []
-
-            for i, style in enumerate(styles):
-                def on_progress(stage, done, tot, _i=i, _s=style):
-                    try:
-                        pct = int(done * 100 / tot) if tot else 0
-                        window.evaluate_js(
-                            "window.__stingerBatch && window.__stingerBatch("
-                            f"{_i + 1},{total},'{_s}','{stage}',{pct})"
-                        )
-                    except Exception:
-                        pass
-
-                out = os.path.join(outdir, f"stinger_{style}{ext}")
-                r = engine.build(out=out, style=style, progress=on_progress, **args)
-                results.append({"style": style, "out": out,
-                                "transition_ms": r["transition_ms"]})
-                self.batch_files.append(out)
-
-            return {"ok": True, "files": results, "count": len(results),
+            if not made:
+                shutil.rmtree(outdir, ignore_errors=True)
+                if cancelled:
+                    return {"ok": False, "cancelled": True}
+                return {"ok": False, "error": failed[0]["error"]}
+            if self.batch_files:
+                shutil.rmtree(os.path.dirname(self.batch_files[0]),
+                              ignore_errors=True)
+            self.batch_files = made
+            return {"ok": True, "files": results, "count": len(made),
+                    "failed": failed, "stopped": cancelled,
                     "seed": args["seed"], "format": fmt,
                     "audio_dropped": bool(audio_path) and fmt == "png"}
         except Exception as e:
-            return {"ok": False, "error": str(e),
+            return {"ok": False, "error": plain_error(e),
                     "trace": traceback.format_exc()}
+        finally:
+            self._busy.release()
+
+    def _shutdown(self):
+        """Stop any render and clear the temp folder. Runs as the app closes."""
+        self._stop.set()
+        if self._busy.acquire(timeout=15):
+            self._busy.release()
+        shutil.rmtree(self.workdir, ignore_errors=True)
 
     # ---------------- saving ----------------
     def _read_settings(self):
-        try:
-            with open(self.settings_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else {}
-        except (FileNotFoundError, ValueError, OSError):
-            return {}
+        with self._files_lock:
+            return read_json(self.settings_path)
 
-    def _write_settings(self, data):
+    def _set_setting(self, key, value):
         try:
-            with open(self.settings_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
+            with self._files_lock:
+                data = read_json(self.settings_path)
+                data[key] = value
+                write_json(self.settings_path, data)
         except OSError:
             pass
+
+    def get_layout(self):
+        """Which screen to show: 'new' or 'old'."""
+        return "old" if self._read_settings().get("layout") == "old" else "new"
+
+    def set_layout(self, name):
+        self._set_setting("layout", "old" if name == "old" else "new")
+        return {"ok": True}
 
     def _last_dir(self):
         d = self._read_settings().get("lastSaveDir")
@@ -481,9 +675,7 @@ class Api:
     def _remember_dir(self, path):
         d = path if os.path.isdir(path) else os.path.dirname(path)
         if d and os.path.isdir(d):
-            data = self._read_settings()
-            data["lastSaveDir"] = d
-            self._write_settings(data)
+            self._set_setting("lastSaveDir", d)
 
     def open_folder(self, path):
         """Show a saved file's folder in the system file manager."""
@@ -501,73 +693,105 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
-    def save_as(self, src_path, fmt="webm"):
-        """Open a native Save dialog and copy the rendered file there."""
-        ext = engine.EXT.get(fmt, ".webm")
+    def _dialog(self, kind, **kw):
+        """Open a native dialog and return the chosen path, or None."""
+        last = self._last_dir()
+        if last:
+            kw["directory"] = last
+        types = getattr(webview, "FileDialog", None)
+        if types is not None:
+            which = types.SAVE if kind == "save" else types.FOLDER
+        else:                                   # pywebview before version 6
+            which = (webview.SAVE_DIALOG if kind == "save"
+                     else webview.FOLDER_DIALOG)
+        picked = window.create_file_dialog(which, **kw)
+        if not picked:
+            return None
+        return picked if isinstance(picked, str) else picked[0]
+
+    def save_last(self):
+        """Ask where to save the finished render and copy it there. With both
+        shapes, the vertical file goes next to the first one."""
+        last = self._last
+        if not last:
+            return {"ok": False, "error": "Nothing to save yet."}
+        ext = engine.EXT.get(last["fmt"], ".webm")
         filters = {
             ".webm": ("WebM video (*.webm)",),
             ".mov": ("QuickTime video (*.mov)",),
             ".zip": ("Zip archive (*.zip)",),
         }[ext]
+        files = last["files"]
+        name = "stinger_" + last["style"]
+        if last["fmt"] == "matte":
+            name += "_matte"
+        if len(files) == 1:
+            name += files[0][1]
         try:
-            kw = {}
-            last = self._last_dir()
-            if last:
-                kw["directory"] = last
-            result = window.create_file_dialog(
-                webview.SAVE_DIALOG,
-                save_filename="stinger" + ext,
-                file_types=filters,
-                **kw
-            )
-            if not result:
+            dest = self._dialog("save", save_filename=name + ext,
+                                file_types=filters)
+            if not dest:
                 return {"ok": False, "cancelled": True}
-            dest = result if isinstance(result, str) else result[0]
             if not dest.lower().endswith(ext):
                 dest += ext
-            shutil.copyfile(src_path, dest)
+            stem = dest[:-len(ext)]
+            saved = []
+            for i, (src, ending) in enumerate(files):
+                to = dest if i == 0 else stem + ending + ext
+                shutil.copyfile(src, to)
+                saved.append(to)
             self._remember_dir(dest)
-            return {"ok": True, "dest": dest, "folder": os.path.dirname(dest)}
+            return {"ok": True, "saved": saved, "folder": os.path.dirname(dest)}
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            return {"ok": False, "error": plain_error(e)}
 
     def save_all(self):
-        """Pick a folder and copy every file from the last batch render into it."""
+        """Pick a folder and copy every file from the last batch into it."""
         try:
             if not self.batch_files:
-                return {"ok": False, "error": "Nothing to save — run a batch first."}
-            kw = {}
-            last = self._last_dir()
-            if last:
-                kw["directory"] = last
-            result = window.create_file_dialog(webview.FOLDER_DIALOG, **kw)
-            if not result:
+                return {"ok": False, "error": "Nothing to save yet."}
+            folder = self._dialog("folder")
+            if not folder:
                 return {"ok": False, "cancelled": True}
-            folder = result if isinstance(result, str) else result[0]
             self._remember_dir(folder)
-            saved = []
+            saved, locked = 0, []
             for src in self.batch_files:
-                if not os.path.isfile(src):
-                    continue
-                dest = os.path.join(folder, os.path.basename(src))
-                shutil.copyfile(src, dest)
-                saved.append(dest)
-            return {"ok": True, "folder": folder, "saved": len(saved)}
+                name = os.path.basename(src)
+                try:
+                    shutil.copyfile(src, os.path.join(folder, name))
+                    saved += 1
+                except OSError:
+                    locked.append(name)
+            if not saved:
+                return {"ok": False, "error": "None of the files could be "
+                                              "saved there. Try another folder."}
+            return {"ok": True, "folder": folder, "saved": saved,
+                    "locked": locked}
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            return {"ok": False, "error": plain_error(e)}
+
+    # ---------------- favourite effects ----------------
+    def get_favourites(self):
+        favs = self._read_settings().get("favouriteEffects") or []
+        return {"ok": True,
+                "favourites": [e for e in favs if e in engine.EFFECTS]}
+
+    def set_favourites(self, favs):
+        clean = []
+        for e in favs or []:
+            if e in engine.EFFECTS and e not in clean:
+                clean.append(e)
+        self._set_setting("favouriteEffects", clean)
+        return {"ok": True, "favourites": clean}
 
     # ---------------- presets ----------------
     def _read_presets(self):
-        try:
-            with open(self.presets_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else {}
-        except (FileNotFoundError, ValueError, OSError):
-            return {}
+        with self._files_lock:
+            return read_json(self.presets_path)
 
     def _write_presets(self, data):
-        with open(self.presets_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+        with self._files_lock:
+            write_json(self.presets_path, data)
 
     def list_presets(self):
         user = self._read_presets()
@@ -581,7 +805,7 @@ class Api:
     def save_preset(self, name, settings):
         name = (name or "").strip()
         if not name:
-            return {"ok": False, "error": "Give the preset a name."}
+            return {"ok": False, "error": "Give it a name first."}
         if name in BUILTIN_PRESETS:
             return {"ok": False, "error": "That name belongs to a built-in preset."}
         try:
@@ -609,6 +833,7 @@ window = None
 
 def main():
     global window
+    sweep_old_temp()
     api = Api()
     window = webview.create_window(
         f"Stinger Studio {APP_VERSION}",
@@ -618,7 +843,12 @@ def main():
         min_size=(900, 680),
         background_color="#0d0f14",
     )
-    webview.start()
+    # stop a running render as soon as the window is on its way out
+    window.events.closing += api._stop.set
+    try:
+        webview.start()
+    finally:
+        api._shutdown()
 
 
 if __name__ == "__main__":

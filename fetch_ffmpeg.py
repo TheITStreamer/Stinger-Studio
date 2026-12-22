@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-fetch_ffmpeg.py — download a static Windows ffmpeg and place ffmpeg.exe in ./bin
+fetch_ffmpeg.py: download a static Windows ffmpeg and place ffmpeg.exe in ./bin
 
 Used once by build.bat. Pulls BtbN's "latest" Windows build (a .zip, so Python's
-stdlib can extract it — no 7-Zip needed) and copies out just ffmpeg.exe.
+stdlib can extract it, no 7-Zip needed) and copies out just ffmpeg.exe.
 """
 import io
 import os

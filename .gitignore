@@ -1,4 +1,4 @@
-# Bundled ffmpeg — build.bat downloads this (~80MB zip, 195MB extracted).
+# Bundled ffmpeg. build.bat downloads this (~80MB zip, 195MB extracted).
 # Not source; a fresh clone fetches it automatically.
 bin/
 
@@ -22,7 +22,7 @@ venv/
 Thumbs.db
 desktop.ini
 
-# Private working notes — not for the public repo
+# Private working notes, not for the public repo
 UPGRADE_INSTRUCTIONS.md
 
 # Local renders and test output
@@ -30,3 +30,6 @@ UPGRADE_INSTRUCTIONS.md
 *.mov
 *.zip
 presets.json
+
+# Windows shortcuts
+*.lnk

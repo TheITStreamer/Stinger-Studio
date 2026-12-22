@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-engine.py — generate WebM stinger transitions for OBS from a set of images.
+engine.py: generate WebM stinger transitions for OBS from a set of images.
 
 Outputs a VP9 WebM with alpha (yuva420p) sized for an OBS stinger transition:
   scene A visible -> images flood and cover the screen -> images clear -> scene B visible.
@@ -27,9 +27,7 @@ Animation styles:
   wave       a wall slides in with a sine ripple that flattens as it settles
   shatter    converges like burst, then drops away like broken glass
 
-Effect styles need no images at all, see effects.py:
-  static, glitch, smoke, water, circle, ink, lightning, pixelate, vhs, crt,
-  glass, splatter, warp, blinds, diamond, portal
+Effect styles need no images at all, see effects.py for the full list.
 
 Usage:
   python3 engine.py --images a.png b.png c.png --style rain --out stinger.webm
@@ -44,10 +42,10 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from collections import OrderedDict
-from multiprocessing import Pool, cpu_count
+from collections import OrderedDict, deque
+from multiprocessing import cpu_count, get_context
 
-from PIL import Image, ImageChops, ImageFilter, ImageSequence
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageSequence
 
 import effects
 
@@ -88,9 +86,11 @@ LOGO_ANCHORS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
 LOGO_ENTRY = 0.4
 LOGO_EXIT = 0.4
 
-FORMATS = ["webm", "mov", "png"]
+# "matte" is a WebM twice as wide: the stinger on the left and a black and
+# white track matte on the right, for the Track Matte mode in OBS.
+FORMATS = ["webm", "mov", "png", "matte"]
 
-EXT = {"webm": ".webm", "mov": ".mov", "png": ".zip"}
+EXT = {"webm": ".webm", "mov": ".mov", "png": ".zip", "matte": ".webm"}
 
 # Fraction of the timeline given over to per-sprite stagger (wipe / rain).
 STAGGER = 0.4
@@ -98,6 +98,15 @@ STAGGER = 0.4
 # ffmpeg binary location. The app overrides this to point at the bundled copy;
 # falls back to "ffmpeg" on PATH when run as a plain script.
 FFMPEG = os.environ.get("STINGER_FFMPEG", "ffmpeg")
+
+
+class Cancelled(Exception):
+    """Raised inside build() when the caller asked it to stop."""
+
+
+# Windows always starts workers this way. Using it everywhere means a test on
+# another system runs the same path.
+START_METHOD = "spawn"
 
 
 def sp_kwargs():
@@ -202,6 +211,9 @@ def _read_frames(path):
     im = Image.open(path)
     n = getattr(im, "n_frames", 1)
     if n <= 1:
+        # phone photos store "turn me sideways" as a tag. Browsers follow it,
+        # so the preview looked right and the render came out on its side.
+        im = ImageOps.exif_transpose(im)
         return [im.convert("RGBA")], [0.0]
     frames, durs = [], []
     for fr in ImageSequence.Iterator(im):
@@ -244,6 +256,7 @@ def load_emotes(paths, target_px, outline=0, outline_color=(0, 0, 0),
             "frames": out_frames,
             "durations": durs,
             "total_ms": float(sum(durs)),
+            "ratio": min(frames[0].size) / max(frames[0].size),
         })
     return emotes
 
@@ -261,9 +274,11 @@ def bake_emotes_to_disk(emotes, folder):
         paths = []
         for j, fr in enumerate(em["frames"]):
             p = os.path.join(folder, f"baked_{i:03d}_{j:04d}.png")
-            fr.save(p, "PNG")
+            # light compression: these files only live for a few seconds
+            fr.save(p, "PNG", compress_level=1)
             paths.append(p)
-        meta.append({"frames": paths, "durations": list(em["durations"])})
+        meta.append({"frames": paths, "durations": list(em["durations"]),
+                     "ratio": em.get("ratio", 1.0)})
     with open(os.path.join(folder, "baked.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f)
     return meta
@@ -280,7 +295,8 @@ def load_baked_emotes(meta):
             frames.append(im.convert("RGBA"))
         durs = list(m["durations"])
         out.append({"frames": frames, "durations": durs,
-                    "total_ms": float(sum(durs))})
+                    "total_ms": float(sum(durs)),
+                    "ratio": m.get("ratio", 1.0)})
     return out
 
 
@@ -426,6 +442,23 @@ def expand_weights(n, weights):
     return pool or list(range(n))
 
 
+MIN_DENSITY = 1.5
+
+
+def shape_factor(ratio):
+    """How much closer together long, thin images have to sit.
+
+    ratio is short side / long side. A 4 to 1 image only covers a quarter of
+    the square it is measured by, so on the normal grid it left about 19% of
+    the screen open at the transition point. Anything close to square returns
+    1, which keeps the layouts that existing seeds already make.
+    Mirrored by shapeFactor in the UI."""
+    if ratio >= 0.8:
+        return 1.0
+    x = max(0.12, ratio) / 0.8
+    return math.sqrt(x) * math.sqrt(math.sqrt(x))      # x to the power 0.75
+
+
 def make_sprite_layout(emotes, w, h, emote_px, density, rng,
                        weights=None, size_variety=0.0):
     """Assign each sprite a 'home' cell on a grid that fully tiles the screen at peak.
@@ -434,13 +467,16 @@ def make_sprite_layout(emotes, w, h, emote_px, density, rng,
     The draw order of rng calls here is mirrored exactly by the UI preview.
     Returns (sprites, count)."""
     variety = max(0.0, min(0.6, float(size_variety or 0.0)))
+    # below this, even round images leave pinholes at the transition point
+    density = max(MIN_DENSITY, density)
     # Shrunken images open holes at the peak, so pack tighter. The 2.5 factor
     # was picked by running the coverage check across styles and seeds; a
     # smaller bump still let gaps through at 60% variety.
     if variety > 0:
         density = density * (1.0 + variety * 2.5)
     # cell size smaller than image so rotated images overlap and leave no gaps
-    cell = max(8.0, emote_px * 0.62 / max(1.0, density ** 0.5))
+    thin = shape_factor(min((e.get("ratio", 1.0) for e in emotes), default=1.0))
+    cell = max(8.0, emote_px * 0.62 / max(1.0, density ** 0.5) * thin)
     cols = int(math.ceil(w / cell)) + 1
     rows = int(math.ceil(h / cell)) + 1
     pool = expand_weights(len(emotes), weights)
@@ -479,7 +515,7 @@ def make_sprite_layout(emotes, w, h, emote_px, density, rng,
 # sprite compositing
 # --------------------------------------------------------------------------
 # Transformed-sprite memo. resize + rotate dominate render time, so quantize
-# rotation to 15 deg and scale to ~5% relative steps and reuse the results.
+# rotation to 3 deg and scale to ~2% relative steps and reuse the results.
 # Budgeted by bytes, not by entry count: at 4K with big images a single cached
 # bitmap can be megabytes, so counting entries let memory run away.
 _XFORM_CACHE = OrderedDict()
@@ -487,8 +523,8 @@ _XFORM_BYTES = 0
 _XFORM_BUDGET = 150 * 1024 * 1024       # per process
 _ALPHA_LUTS = {}
 
-ROT_STEPS = 24                      # 360 / 15
-SCALE_BASE = 1.05                   # ~1/20 relative steps
+ROT_STEPS = 120                     # 360 / 3. Coarser steps look jerky on slow clips
+SCALE_BASE = 1.02                   # ~1/50 relative steps
 
 
 def _alpha_lut(step):
@@ -581,8 +617,8 @@ def load_logo(path, canvas_w, canvas_h, size_pct):
 def logo_phase(t, hold, in_frac):
     """Where the logo is in its life, or None when it isn't on screen.
 
-    The logo lives inside the hold window — the stretch where the images have
-    the screen fully covered — so it is never seen floating over a live scene.
+    The logo lives inside the hold window, the stretch where the images have
+    the screen fully covered, so it is never seen floating over a live scene.
     Returns (mode, p) with p=1 meaning fully arrived."""
     _, a, b = timing_windows(hold, in_frac)
     span = b - a
@@ -739,8 +775,8 @@ def render_frame(t, sprites, cfg, logo=None):
     """t in [0,1]. cov=coverage_curve drives convergence: 0=dispersed, 1=full grid.
 
     Most styles move each sprite between a 'far' (dispersed) position and its grid
-    'home', converging to full coverage at the transition point. Two styles —
-    downpour and zoom — use their own motion and are handled separately."""
+    'home', converging to full coverage at the transition point. Two styles,
+    downpour and zoom, use their own motion and are handled separately."""
     style = cfg["style"]
     w, h = cfg["width"], cfg["height"]
     hold, in_frac = cfg["hold"], cfg["in_frac"]
@@ -750,6 +786,19 @@ def render_frame(t, sprites, cfg, logo=None):
 
     canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     cov = coverage_curve(t, hold, in_frac)
+
+    # An image style can have an effect playing behind the images. It runs on
+    # the same timing, so both are fully covering at the transition point.
+    layer = cfg.get("fx_layer")
+    if layer and style not in EFFECTS:
+        ease_l = EASE_FN.get(cfg["easing"], ease_in_out)
+        canvas = effects.render_effect(
+            layer, w, h, t, t_ms / 1000.0, clamp01(ease_l(cov)),
+            t <= in_frac, cfg["seed"],
+            hue=cfg.get("fx_hue", 0.0), sat=cfg.get("fx_sat", 1.0),
+            tint=cfg.get("fx_tint", (255, 255, 255)), in_frac=in_frac,
+            colours=cfg.get("fx_colours"), gradient=cfg.get("fx_gradient", True),
+            direction=cfg.get("fx_direction"), drops=cfg.get("fx_drops", 12))
     _, up_end, down_start = timing_windows(hold, in_frac)
 
     # Once past the peak, the four travelling styles can head off somewhere
@@ -782,20 +831,20 @@ def render_frame(t, sprites, cfg, logo=None):
             img = emote_frame(s["em"], t_ms, s["phase"])
             ss = s["sscale"]
             # Each sprite falls across the screen, passing through its own grid
-            # home exactly at the transition point — so the densest moment is a
+            # home exactly at the transition point, so the densest moment is a
             # fully tiled screen rather than a random scatter that can leave
             # gaps. The sideways drift is zeroed at that instant for the same
             # reason.
-            ih = img.height * ss
-            vy = (h + 2 * ih) * 1.25
-            y = s["hy"] + (t - in_frac) * (-vy if up else vy)
+            # The trip in and the trip out each cover a full screen plus room
+            # for the image, so the first and last frames are empty.
+            trip = h + 2.4 * cfg["emote_px"]
+            part = ((t - in_frac) / in_frac if t < in_frac
+                    else (t - in_frac) / (1.0 - in_frac))
+            y = s["hy"] + part * (-trip if up else trip)
             wob = s["seed"] * 6.28
             x = s["hx"] + (math.sin(t * 5 + wob) - math.sin(in_frac * 5 + wob)) * 10
             rot = s["rot"] + s["spin"] * t * 2
-            a = 1.0
-            if y < -ih * 0.5 or y > h + ih * 0.5:
-                a = 0.0
-            paste_rgba(canvas, img, x, y, rot, a, scale=ss, key=id(img))
+            paste_rgba(canvas, img, x, y, rot, 1.0, scale=ss, key=id(img))
         render_logo(canvas, logo, t, cfg)
         return canvas
 
@@ -975,30 +1024,32 @@ def render_frame(t, sprites, cfg, logo=None):
 # --------------------------------------------------------------------------
 # worker plumbing
 # --------------------------------------------------------------------------
-# Workers rebuild the sprite layout once at startup from the seed rather than
-# receiving pickled PIL images with every task.
+# Workers rebuild the sprite layout from the seed once per job rather than
+# receiving pickled PIL images with every task. The same workers can carry on
+# with the next job, which saves starting them again for every style.
 _W = {}
 
 
-def _init_worker(cfg):
-    # Effects were already baked by the parent and written out as PNGs, so a
-    # worker just reads finished frames — no outline or shadow work repeated.
+def _setup_job(cfg):
+    global _XFORM_BYTES
     baked = cfg.get("baked")
+    key = cfg.get("baked_key")
     if cfg["style"] in EFFECTS:
         emotes = []
-    elif baked:
-        emotes = load_baked_emotes(baked)
+    elif key is not None and _W.get("baked_key") == key:
+        emotes = _W["emotes"]               # same images as the last job
     else:
-        emotes = load_emotes(
-            cfg["images"], cfg["emote_px"],
-            outline=cfg["outline"], outline_color=cfg["outline_color"],
-            shadow=cfg["shadow"])
+        # the cache is keyed by image id, and ids get reused once the old
+        # images are gone, so it has to be emptied along with them
+        _XFORM_CACHE.clear()
+        _XFORM_BYTES = 0
+        emotes = load_baked_emotes(baked)
+        _W["emotes"], _W["baked_key"] = emotes, key
     sprites = []
     if emotes:
-        rng = Rng(cfg["seed"])
         sprites, _ = make_sprite_layout(
             emotes, cfg["width"], cfg["height"], cfg["emote_px"],
-            cfg["layout_density"], rng,
+            cfg["layout_density"], Rng(cfg["seed"]),
             weights=cfg.get("weights"),
             size_variety=cfg.get("size_variety", 0.0))
     _W["cfg"] = cfg
@@ -1006,11 +1057,57 @@ def _init_worker(cfg):
     _W["logo"] = (load_logo(cfg["logo_path"], cfg["width"], cfg["height"],
                             cfg["logo_size"])
                   if cfg.get("logo_path") else None)
+    _W["job"] = cfg["job"]
 
 
-def _render_index(i):
-    cfg = _W["cfg"]
-    return _render_bytes(i, _W["sprites"], cfg, _W.get("logo"))
+def _render_task(cfg, i):
+    if _W.get("job") != cfg["job"]:
+        _setup_job(cfg)
+    return _render_bytes(i, _W["sprites"], _W["cfg"], _W["logo"])
+
+
+class Session:
+    """Things worth keeping between renders: the workers and the prepared
+    images. build() makes its own when it isn't given one."""
+
+    def __init__(self):
+        self.nproc = max(1, min(cpu_count(), 8))
+        self._pool = None
+        self._bakes = {}
+        self._dirs = []
+        self.jobs = 0
+
+    def pool(self):
+        if self._pool is None:
+            self._pool = get_context(START_METHOD).Pool(self.nproc)
+        return self._pool
+
+    def bake(self, images, emote_px, outline, outline_color, shadow):
+        """Scale the images and add outline and shadow, once per set."""
+        key = (tuple(images), emote_px, outline, str(outline_color), shadow)
+        if key not in self._bakes:
+            emotes = load_emotes(images, emote_px, outline=outline,
+                                 outline_color=outline_color, shadow=shadow)
+            folder = tempfile.mkdtemp(prefix="stinger_bake_")
+            self._dirs.append(folder)
+            self._bakes[key] = (emotes, bake_emotes_to_disk(emotes, folder),
+                                folder)
+        return self._bakes[key]
+
+    def close(self):
+        if self._pool is not None:
+            self._pool.terminate()
+            self._pool.join()
+            self._pool = None
+        for d in self._dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self._dirs, self._bakes = [], {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 def _render_bytes(i, sprites, cfg, logo=None):
@@ -1053,6 +1150,15 @@ def ffmpeg_cmd(fmt, w, h, fps, out, quality, audio,
            "-s", f"{w}x{h}", "-framerate", str(fps), "-i", "-"]
     if audio:
         cmd += ["-i", audio]
+    if fmt == "matte":
+        # the stinger and its matte sit side by side in one frame
+        w = w * 2
+        cmd[cmd.index(f"{w // 2}x{h}")] = f"{w}x{h}"
+    # Convert to HD colour (bt709) and say so in the file. With no label OBS
+    # assumes bt709 while ffmpeg had used the older bt601, so colours shifted.
+    cmd += ["-vf", "scale=out_color_matrix=bt709:out_range=tv",
+            "-colorspace", "bt709", "-color_primaries", "bt709",
+            "-color_trc", "bt709", "-color_range", "tv"]
     if fmt == "mov":
         cmd += ["-c:v", "prores_ks", "-profile:v", "4444",
                 "-pix_fmt", "yuva444p10le"]
@@ -1086,7 +1192,7 @@ def ffmpeg_cmd(fmt, w, h, fps, out, quality, audio,
 # build
 # --------------------------------------------------------------------------
 def build(images, out, style="rain", width=1920, height=1080, fps=30,
-          duration=1.2, hold=0.08, density=2.0, emote_px=160, seed=None,
+          duration=5.0, hold=0.08, density=2.0, emote_px=160, seed=None,
           bg_test=False, in_frac=0.5, direction=None, direction_out=None,
           easing="smooth",
           quality=28, audio=None, fmt="webm", outline=0,
@@ -1096,11 +1202,14 @@ def build(images, out, style="rain", width=1920, height=1080, fps=30,
           size_variety=0.0, weights=None, volume=1.0, fade_out=False,
           hue=0.0, saturation=1.0, tint="#ffffff",
           colours=None, gradient=True, drops=12,
-          progress=None):
+          fx_layer=None, fx_direction=None,
+          progress=None, cancel=None, session=None):
     """Render a stinger. Returns a dict with the transition point and metadata.
 
     progress(stage, done, total): optional callback. stage is 'render' or
-    'encode'. Safe to pass None."""
+    'encode'. Safe to pass None.
+    cancel(): optional, return True to stop. build() then raises Cancelled.
+    session: optional Session, to share workers between several builds."""
     def report(stage, done, total):
         if progress:
             try:
@@ -1155,109 +1264,182 @@ def build(images, out, style="rain", width=1920, height=1080, fps=30,
         "fx_colours": [str(c) for c in colours] if colours else None,
         "fx_gradient": bool(gradient),
         "fx_drops": int(drops) if int(drops or 0) in effects.DROP_GRIDS else 12,
+        # an effect behind the images. Only for image styles, an effect style
+        # already is the effect.
+        "fx_layer": (fx_layer if (not is_fx and fx_layer in EFFECTS) else None),
+        "fx_direction": fx_direction if fx_direction in DIRECTIONS else None,
+        "fmt": fmt,
     }
+    own = session is None
+    if own:
+        session = Session()
 
     # Bake outline/shadow exactly once, here, and hand the workers finished
     # PNGs. Doing it in every worker as well was up to 9x the same work.
-    emotes = ([] if is_fx else
-              load_emotes(images, emote_px, outline=cfg["outline"],
-                          outline_color=outline_color, shadow=cfg["shadow"]))
-    bake_dir = tempfile.mkdtemp(prefix="stinger_bake_")
     try:
         sprites, count = [], 0
         if not is_fx:
-            cfg["baked"] = bake_emotes_to_disk(emotes, bake_dir)
+            emotes, cfg["baked"], cfg["baked_key"] = session.bake(
+                list(images), emote_px, cfg["outline"], outline_color,
+                cfg["shadow"])
             sprites, count = make_sprite_layout(
                 emotes, width, height, emote_px, layout_density, Rng(seed),
                 weights=cfg["weights"], size_variety=cfg["size_variety"])
         logo_obj = load_logo(logo, width, height, logo_size) if logo else None
+        session.jobs += 1
+        cfg["job"] = (os.getpid(), id(session), session.jobs)
 
         transition_ms = int(round(n_frames * in_frac / fps * 1000))
-        nproc = max(1, min(cpu_count(), 8))
-        use_pool = nproc > 1 and n_frames > 3
-
         report("render", 0, n_frames)
-
+        if session.nproc > 1 and n_frames > 3:
+            # start the workers before ffmpeg. On Linux and Mac they would
+            # otherwise hold its input open and it would wait for ever.
+            session.pool()
+        stream = _frame_stream(cfg, sprites, session, report, cancel, logo_obj)
         if fmt == "png":
-            _build_png_sequence(out, cfg, sprites, nproc, use_pool, report,
-                                logo_obj)
+            _build_png_sequence(out, cfg, stream, report)
         else:
-            _build_video(out, cfg, sprites, nproc, use_pool, report,
-                         fps, quality, audio, fmt, logo_obj,
+            _build_video(out, cfg, stream, report, fps, quality, audio, fmt,
                          duration=duration, volume=volume, fade_out=fade_out)
+    except BaseException:
+        # a half written file looks finished, so don't leave one behind
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+        raise
     finally:
-        shutil.rmtree(bake_dir, ignore_errors=True)
+        if own:
+            session.close()
 
     return {"out": out, "transition_ms": transition_ms, "frames": n_frames,
             "count": count, "seed": seed, "format": fmt,
-            "direction": cfg["direction"],
+            "direction": cfg["direction"], "fx_layer": cfg["fx_layer"],
             "audio_dropped": bool(audio) and fmt == "png"}
 
 
-def _frame_stream(cfg, sprites, nproc, use_pool, report, logo=None):
-    """Yield finished frames as raw RGBA bytes, strictly in order."""
+def _frame_stream(cfg, sprites, session, report, cancel=None, logo=None):
+    """Yield finished frames as raw RGBA bytes, strictly in order.
+
+    Only a few frames are in flight at once. Handing out every frame up front
+    let finished ones pile up in memory whenever the encoder was the slower
+    side, which for a long 4K clip meant many gigabytes."""
     n = cfg["n_frames"]
-    if use_pool:
-        # imap (ordered) — frames must reach the encoder in sequence
-        with Pool(nproc, initializer=_init_worker, initargs=(cfg,)) as pool:
-            done = 0
-            for buf in pool.imap(_render_index, range(n), chunksize=1):
-                done += 1
-                report("render", done, n)
-                yield buf
-    else:
+
+    def check():
+        if cancel and cancel():
+            raise Cancelled()
+
+    check()
+    if session.nproc < 2 or n <= 3:
         for i in range(n):
+            check()
             buf = _render_bytes(i, sprites, cfg, logo)
             report("render", i + 1, n)
             yield buf
+        return
+
+    pool = session.pool()
+    waiting = deque()
+    nxt = 0
+    done = 0
+    while done < n:
+        while nxt < n and len(waiting) < session.nproc * 2:
+            waiting.append(pool.apply_async(_render_task, (cfg, nxt)))
+            nxt += 1
+        job = waiting.popleft()
+        while not job.ready():
+            check()
+            job.wait(0.1)
+        check()
+        buf = job.get()
+        done += 1
+        report("render", done, n)
+        yield buf
 
 
-def _build_video(out, cfg, sprites, nproc, use_pool, report,
-                 fps, quality, audio, fmt, logo=None,
+def _build_video(out, cfg, stream, report, fps, quality, audio, fmt,
                  duration=None, volume=1.0, fade_out=False):
     cmd = ffmpeg_cmd(fmt, cfg["width"], cfg["height"], fps, out, quality, audio,
                      duration=duration, volume=volume, fade_out=fade_out)
+    if fmt == "matte":
+        stream = _with_matte(stream, cfg)
     # stderr goes to a file, not a pipe: nothing reads it while we are busy
     # feeding frames, and a full pipe buffer would deadlock the encoder.
-    log = tempfile.TemporaryFile()
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
-                            stdout=subprocess.DEVNULL, stderr=log,
-                            **sp_kwargs())
-    try:
-        for buf in _frame_stream(cfg, sprites, nproc, use_pool, report, logo):
-            proc.stdin.write(buf)
-    except BrokenPipeError:
-        pass                                    # ffmpeg died; surfaced below
-    finally:
+    with tempfile.TemporaryFile() as log:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=log,
+                                **sp_kwargs())
         try:
-            proc.stdin.close()
-        except (BrokenPipeError, OSError):
-            pass
-
-    report("encode", 0, 1)
-    rc = proc.wait()
-    if rc != 0:
-        log.seek(0)
-        msg = log.read().decode("utf-8", "replace").strip()
-        log.close()
-        raise RuntimeError(f"ffmpeg failed (exit {rc}):\n{msg[-2000:]}")
-    log.close()
+            for buf in stream:
+                try:
+                    proc.stdin.write(buf)
+                except OSError:
+                    # ffmpeg has stopped. Windows reports that as "Invalid
+                    # argument" and not as a broken pipe. The real reason is
+                    # in the log, read below.
+                    break
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            report("encode", 0, 1)
+            rc = proc.wait()
+        finally:
+            if proc.poll() is None:             # cancelled, or a frame failed
+                proc.kill()
+                proc.wait()
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        if rc != 0:
+            log.seek(0)
+            msg = log.read().decode("utf-8", "replace").strip()
+            raise RuntimeError(f"ffmpeg failed (exit {rc}):\n{msg[-2000:]}")
     report("encode", 1, 1)
 
 
-def _build_png_sequence(out, cfg, sprites, nproc, use_pool, report, logo=None):
+def _with_matte(stream, cfg):
+    """Put a track matte to the right of every frame.
+
+    In OBS black in the matte shows the old scene and white shows the new one.
+    The matte remembers everywhere the stinger has covered so far, so the new
+    scene shows up behind the images as they pass over it, rather than in one
+    cut. From the transition point on it is white all over, which makes sure
+    no part of the old scene is left once the stinger clears.
+    """
+    import numpy as np
+    w, h, n = cfg["width"], cfg["height"], cfg["n_frames"]
+    cut = int(round((n - 1) * cfg["in_frac"]))
+    seen = np.zeros((h, w), dtype=np.uint8)
+    out = np.empty((h, w * 2, 4), dtype=np.uint8)
+    for i, buf in enumerate(stream):
+        frame = np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 4)
+        if i >= cut:
+            seen[:] = 255
+        else:
+            np.maximum(seen, frame[..., 3], out=seen)
+        out[:, :w] = frame
+        out[:, w:, 0] = seen
+        out[:, w:, 1] = seen
+        out[:, w:, 2] = seen
+        out[:, w:, 3] = 255
+        yield out.tobytes()
+
+
+def _build_png_sequence(out, cfg, stream, report):
     """Write the frames as PNGs and zip them."""
     w, h, n = cfg["width"], cfg["height"], cfg["n_frames"]
     tmp = tempfile.mkdtemp(prefix="stinger_png_")
     try:
         paths = []
-        for i, buf in enumerate(_frame_stream(cfg, sprites, nproc, use_pool,
-                                              report, logo)):
+        for i, buf in enumerate(stream):
             p = os.path.join(tmp, f"frame_{i:05d}.png")
             Image.frombytes("RGBA", (w, h), buf).save(p)
             paths.append(p)
         report("encode", 0, 1)
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
             for p in paths:
                 z.write(p, os.path.basename(p))
         report("encode", 1, 1)
@@ -1286,13 +1468,19 @@ def main():
                          "for example --colours #ff0000 #0000ff")
     ap.add_argument("--no-gradient", action="store_true", dest="no_gradient",
                     help="blinds only: one colour instead of a gradient")
+    ap.add_argument("--fx-layer", choices=EFFECTS, default=None,
+                    dest="fx_layer",
+                    help="image styles only: play this effect behind the images")
+    ap.add_argument("--fx-direction", choices=DIRECTIONS, default=None,
+                    dest="fx_direction",
+                    help="which way the --fx-layer effect travels")
     ap.add_argument("--drops", type=int, default=12,
                     choices=sorted(effects.DROP_GRIDS),
                     help="ink and splatter only: how many drops")
     ap.add_argument("--width", type=int, default=1920)
     ap.add_argument("--height", type=int, default=1080)
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--duration", type=float, default=1.2, help="seconds")
+    ap.add_argument("--duration", type=float, default=5.0, help="seconds")
     ap.add_argument("--hold", type=float, default=0.08, help="fraction of timeline held fully covered (0-0.5)")
     ap.add_argument("--in-frac", type=float, default=0.5, dest="in_frac",
                     help="where peak coverage lands, 0.2-0.8 (0.5 = halfway)")
@@ -1376,6 +1564,7 @@ def main():
         volume=args.volume / 100.0, fade_out=args.fade_out,
         hue=args.hue, saturation=args.saturation / 100.0, tint=args.tint,
         colours=args.colours, gradient=not args.no_gradient, drops=args.drops,
+        fx_layer=args.fx_layer, fx_direction=args.fx_direction,
     )
     print(f"wrote {r['out']}  ({r['frames']} frames, {r['count']} sprites, "
           f"style={args.style}, seed={r['seed']})")
